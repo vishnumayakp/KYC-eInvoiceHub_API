@@ -1,0 +1,3 @@
+﻿<Project>
+  <Import Project="..\buildMultiTargeting\KYC_eInvoiceHub.API.props" />
+</Project>

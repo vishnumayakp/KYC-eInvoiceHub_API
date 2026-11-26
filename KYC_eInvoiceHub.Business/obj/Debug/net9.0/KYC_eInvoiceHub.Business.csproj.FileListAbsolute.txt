@@ -1,0 +1,15 @@
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\bin\Debug\net9.0\KYC_eInvoiceHub.Business.deps.json
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\bin\Debug\net9.0\KYC_eInvoiceHub.Business.dll
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\bin\Debug\net9.0\KYC_eInvoiceHub.Business.pdb
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\bin\Debug\net9.0\KYC_eInvoiceHub.DataAccess.dll
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\bin\Debug\net9.0\KYC_eInvoiceHub.DataAccess.pdb
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.csproj.AssemblyReference.cache
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.AssemblyInfoInputs.cache
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.AssemblyInfo.cs
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.csproj.CoreCompileInputs.cache
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInv.2AF28626.Up2Date
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.dll
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\refint\KYC_eInvoiceHub.Business.dll
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\KYC_eInvoiceHub.Business.pdb
+C:\Users\VISHNUMAYA\source\repos\KYC-eInvoice Hub\KYC-eInvoiceHub_API\KYC_eInvoiceHub.Business\obj\Debug\net9.0\ref\KYC_eInvoiceHub.Business.dll

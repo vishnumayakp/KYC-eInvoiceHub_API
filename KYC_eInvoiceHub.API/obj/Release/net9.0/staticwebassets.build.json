@@ -1,0 +1,12 @@
+{
+  "Version": 1,
+  "Hash": "53XXRC0J5RWYJ9rY01XvRr+8RLqCFfjUiWF8zqMqxeI=",
+  "Source": "KYC_eInvoiceHub.API",
+  "BasePath": "_content/KYC_eInvoiceHub.API",
+  "Mode": "Default",
+  "ManifestType": "Build",
+  "ReferencedProjectsConfiguration": [],
+  "DiscoveryPatterns": [],
+  "Assets": [],
+  "Endpoints": []
+}

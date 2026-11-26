@@ -1,0 +1,6 @@
+@KYC_eInvoiceHub.API_HostAddress = http://localhost:5105
+
+GET {{KYC_eInvoiceHub.API_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

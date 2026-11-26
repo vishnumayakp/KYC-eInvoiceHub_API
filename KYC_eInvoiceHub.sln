@@ -1,0 +1,62 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.API", "KYC_eInvoiceHub.API\KYC_eInvoiceHub.API.csproj", "{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.Business", "KYC_eInvoiceHub.Business\KYC_eInvoiceHub.Business.csproj", "{23D0264A-F719-4B5E-978A-5E34E41021AA}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.DataAccess", "KYC_eInvoiceHub.DataAccess\KYC_eInvoiceHub.DataAccess.csproj", "{EECDD847-B955-47AE-9145-398273BC6367}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Debug|x64 = Debug|x64
+		Debug|x86 = Debug|x86
+		Release|Any CPU = Release|Any CPU
+		Release|x64 = Release|x64
+		Release|x86 = Release|x86
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|x64.Build.0 = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Debug|x86.Build.0 = Debug|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|x64.ActiveCfg = Release|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|x64.Build.0 = Release|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|x86.ActiveCfg = Release|Any CPU
+		{F7DAE608-20EA-4D4B-8212-B7F2616AA6CF}.Release|x86.Build.0 = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|x64.Build.0 = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Debug|x86.Build.0 = Debug|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|x64.ActiveCfg = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|x64.Build.0 = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|x86.ActiveCfg = Release|Any CPU
+		{23D0264A-F719-4B5E-978A-5E34E41021AA}.Release|x86.Build.0 = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|x64.Build.0 = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Debug|x86.Build.0 = Debug|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|Any CPU.Build.0 = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x64.ActiveCfg = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x64.Build.0 = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x86.ActiveCfg = Release|Any CPU
+		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x86.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+EndGlobal
