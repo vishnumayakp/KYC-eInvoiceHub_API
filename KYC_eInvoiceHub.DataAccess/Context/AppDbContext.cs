@@ -9,23 +9,69 @@ namespace KYC_eInvoiceHub.DataAccess.Context
         {
         }
 
+        // Legacy template DbSet (kept so existing EmployeeRepository compiles)
         public DbSet<Employee> Employees { get; set; }
+
+        // Master Tables
+        public DbSet<AdminUser> AdminUsers { get; set; }
+        public DbSet<Supplier> Suppliers { get; set; }
+
+        // Sectional 1:1 Tables
+        public DbSet<SupplierHeaderInformation> SupplierHeaderInformation { get; set; }
+        public DbSet<SupplierLegalInformation> SupplierLegalInformation { get; set; }
+        public DbSet<SupplierAddressInformation> SupplierAddressInformation { get; set; }
+        public DbSet<SupplierEInvoiceInformation> SupplierEInvoiceInformation { get; set; }
+        public DbSet<SupplierRiskInformation> SupplierRiskInformation { get; set; }
+        public DbSet<SupplierBusinessProfile> SupplierBusinessProfiles { get; set; }
+        public DbSet<SupplierBankInformation> SupplierBankInformation { get; set; }
+        public DbSet<SupplierEnhancedVerification> SupplierEnhancedVerification { get; set; }
+        public DbSet<SupplierDeclaration> SupplierDeclarations { get; set; }
+        public DbSet<SupplierInternalVerification> SupplierInternalVerifications { get; set; }
+
+        // Sectional 1:N & Workflow Tables
+        public DbSet<SupplierRepresentative> SupplierRepresentatives { get; set; }
+        public DbSet<SupplierDocument> SupplierDocuments { get; set; }
+        public DbSet<SupplierSectionStatus> SupplierSectionStatuses { get; set; }
+        public DbSet<SupplierSubmissionHistory> SupplierSubmissionHistory { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
 
-            modelBuilder.Entity<Employee>(entity =>
+            modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        }
+
+        public override Task<int> SaveChangesAsync(CancellationToken cancellationToken = default)
+        {
+            var utcNow = DateTime.UtcNow;
+
+            foreach (var entry in ChangeTracker.Entries())
             {
-                entity.HasKey(e => e.EmployeeId);
-                entity.Property(e => e.FirstName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.LastName).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Email).IsRequired().HasMaxLength(200);
-                entity.Property(e => e.Phone).HasMaxLength(20);
-                entity.Property(e => e.Department).IsRequired().HasMaxLength(100);
-                entity.Property(e => e.Salary).HasColumnType("decimal(18,2)");
-                entity.Property(e => e.CreatedDate).HasDefaultValueSql("GETUTCDATE()");
-            });
+                if (entry.State == EntityState.Added)
+                {
+                    var createdProp = entry.Metadata.FindProperty("CreatedAt");
+                    if (createdProp != null)
+                    {
+                        entry.Property("CreatedAt").CurrentValue = utcNow;
+                    }
+
+                    var updatedProp = entry.Metadata.FindProperty("UpdatedAt");
+                    if (updatedProp != null)
+                    {
+                        entry.Property("UpdatedAt").CurrentValue = utcNow;
+                    }
+                }
+                else if (entry.State == EntityState.Modified)
+                {
+                    var updatedProp = entry.Metadata.FindProperty("UpdatedAt");
+                    if (updatedProp != null)
+                    {
+                        entry.Property("UpdatedAt").CurrentValue = utcNow;
+                    }
+                }
+            }
+
+            return base.SaveChangesAsync(cancellationToken);
         }
     }
 }

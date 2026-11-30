@@ -1,0 +1,20 @@
+namespace KYC_eInvoiceHub.Business.DTOs.Admin
+{
+    public class SupplierDetailDto
+    {
+        public int SupplierId { get; set; }
+        public string SupplierCode { get; set; } = string.Empty;
+        public string Username { get; set; } = string.Empty;
+        public string? Email { get; set; }
+        public string OverallStatus { get; set; } = string.Empty;
+        public string CredentialsEmailStatus { get; set; } = string.Empty;
+        public bool IsActive { get; set; }
+        public bool IsDefaultPassword { get; set; }
+        public DateTime? LastLoginAt { get; set; }
+        public DateTime? TempPasswordExpiresAt { get; set; }
+        public DateTime CreatedAt { get; set; }
+        public DateTime UpdatedAt { get; set; }
+        public int? CreatedByAdminId { get; set; }
+        public string? CreatedByAdminUsername { get; set; }
+    }
+}

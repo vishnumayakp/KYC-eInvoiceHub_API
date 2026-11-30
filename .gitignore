@@ -1,0 +1,11 @@
+# Build artifacts
+bin/
+obj/
+*.user
+*.suo
+.vs/
+
+# Environment & local secrets
+appsettings.Development.json
+KYC_eInvoiceHub.API/appsettings.Development.json
+Storage/

@@ -9,6 +9,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.Business", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.DataAccess", "KYC_eInvoiceHub.DataAccess\KYC_eInvoiceHub.DataAccess.csproj", "{EECDD847-B955-47AE-9145-398273BC6367}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "KYC_eInvoiceHub.Tests", "KYC_eInvoiceHub.Tests\KYC_eInvoiceHub.Tests.csproj", "{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -55,6 +57,18 @@ Global
 		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x64.Build.0 = Release|Any CPU
 		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x86.ActiveCfg = Release|Any CPU
 		{EECDD847-B955-47AE-9145-398273BC6367}.Release|x86.Build.0 = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|x64.Build.0 = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Debug|x86.Build.0 = Debug|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|Any CPU.Build.0 = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|x64.ActiveCfg = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|x64.Build.0 = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|x86.ActiveCfg = Release|Any CPU
+		{40C3EED1-95DE-47BB-A1C6-3C19BF4EA6EE}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
