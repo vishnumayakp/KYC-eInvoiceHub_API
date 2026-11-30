@@ -17,19 +17,22 @@ namespace KYC_eInvoiceHub.API.Controllers
         private readonly IValidator<UpdateSupplierRequestDto> _updateValidator;
         private readonly IConfiguration _configuration;
         private readonly ILogger<AdminSuppliersController> _logger;
+        private readonly Business.Services.IDocumentService _documentService;
 
         public AdminSuppliersController(
             ISupplierAccountService supplierService,
             IValidator<CreateSupplierRequestDto> createValidator,
             IValidator<UpdateSupplierRequestDto> updateValidator,
             IConfiguration configuration,
-            ILogger<AdminSuppliersController> logger)
+            ILogger<AdminSuppliersController> logger,
+            Business.Services.IDocumentService documentService)
         {
             _supplierService = supplierService;
             _createValidator = createValidator;
             _updateValidator = updateValidator;
             _configuration = configuration;
             _logger = logger;
+            _documentService = documentService;
         }
 
         private int? GetCurrentAdminId()
@@ -255,6 +258,22 @@ namespace KYC_eInvoiceHub.API.Controllers
                 bytes,
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
                 "Supplier_Credentials.xlsx");
+        }
+
+        // GET /api/admin/suppliers/{supplierId}/documents/{documentId}/download
+        [HttpGet("{supplierId:int}/documents/{documentId:int}/download")]
+        public async Task<IActionResult> DownloadSupplierDocument(int supplierId, int documentId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var fileResult = await _documentService.DownloadDocumentAsync(supplierId, documentId, isAdmin: true, cancellationToken);
+                Response.Headers.Append("X-Content-Type-Options", "nosniff");
+                return File(fileResult.Stream, fileResult.ContentType, fileResult.FileName);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { status = 404, message = "Document not found." });
+            }
         }
     }
 }

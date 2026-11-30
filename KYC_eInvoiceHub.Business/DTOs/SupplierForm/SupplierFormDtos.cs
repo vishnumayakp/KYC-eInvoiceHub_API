@@ -46,5 +46,6 @@ namespace KYC_eInvoiceHub.Business.DTOs.SupplierForm
         public string OverallStatus { get; set; } = string.Empty;
         public bool IsLocked { get; set; }
         public List<SectionSummaryDto> Sections { get; set; } = new();
+        public Sections.FullFormDataDto? Data { get; set; }
     }
 }

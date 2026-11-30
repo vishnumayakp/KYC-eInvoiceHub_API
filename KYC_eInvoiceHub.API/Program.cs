@@ -78,7 +78,21 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<ISupplierAccountService, SupplierAccountService>();
 builder.Services.AddScoped<IFormProgressService, FormProgressService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.HeaderSectionDto>, KYC_eInvoiceHub.Business.Services.Sections.HeaderSectionService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionA1Dto>, KYC_eInvoiceHub.Business.Services.Sections.SectionA1Service>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionA2Dto>, KYC_eInvoiceHub.Business.Services.Sections.SectionA2Service>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionA3Dto>, KYC_eInvoiceHub.Business.Services.Sections.SectionA3Service>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionBDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionBService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionCDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionCService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionDDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionDService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionEDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionEService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionFDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionFService>();
+builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionHDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionHService>();
+builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+builder.Services.AddScoped<IDocumentRequirementService, DocumentRequirementService>();
+builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateSupplierValidator>();
+builder.Services.AddValidatorsFromAssemblyContaining<KYC_eInvoiceHub.Business.Validators.Sections.HeaderSectionValidator>();
 
 // Existing sample registrations:
 builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();

@@ -1,0 +1,115 @@
+{
+  "_comment": "Shared validation test-vectors. Used by BOTH backend (xUnit) and frontend (Vitest). Do not drift.",
+  "iban": {
+    "valid": [
+      { "raw": "AE070331234567890123456", "bankCountry": "AE", "accountNumber": null, "note": "Valid UAE IBAN" },
+      { "raw": "AE 07 0331 2345 6789 0123 456", "bankCountry": "AE", "accountNumber": null, "note": "Valid UAE IBAN with spaces" },
+      { "raw": "ae07 0331 2345 6789 0123 456", "bankCountry": "AE", "accountNumber": null, "note": "Lowercase UAE IBAN with spaces" },
+      { "raw": "GB82WEST12345698765432", "bankCountry": "GB", "accountNumber": null, "note": "Valid GB IBAN" },
+      { "raw": "DE89370400440532013000", "bankCountry": "DE", "accountNumber": null, "note": "Valid DE IBAN" },
+      { "raw": "N/A", "bankCountry": "AE", "accountNumber": "123456789", "note": "N/A allowed when accountNumber is filled" }
+    ],
+    "invalid": [
+      { "raw": "AE070331234567890123457", "bankCountry": "AE", "accountNumber": null, "note": "One digit changed – checksum fails" },
+      { "raw": "AE0703312345678901234", "bankCountry": "AE", "accountNumber": null, "note": "Too short for UAE (21 chars)" },
+      { "raw": "AE07033123456789012345678", "bankCountry": "AE", "accountNumber": null, "note": "Too long for UAE" },
+      { "raw": "GB82WEST12345698765432", "bankCountry": "AE", "accountNumber": null, "note": "Non-AE IBAN when Bank Country is AE" },
+      { "raw": "GB82WEST1234569876543X", "bankCountry": "GB", "accountNumber": null, "note": "Invalid checksum" },
+      { "raw": "N/A", "bankCountry": "AE", "accountNumber": null, "note": "N/A not allowed when accountNumber empty" },
+      { "raw": "12345", "bankCountry": "AE", "accountNumber": null, "note": "Too short (<15 chars)" }
+    ],
+    "normalization": [
+      { "raw": "ae07 0331 2345 6789 0123 456", "expected": "AE070331234567890123456", "note": "Lowercase + spaces stripped" }
+    ]
+  },
+  "swift": {
+    "valid": [
+      { "value": "DEUTDEDB", "note": "8-char SWIFT" },
+      { "value": "DEUTDEDBFRA", "note": "11-char SWIFT" },
+      { "value": "CBAUAE2D", "note": "8-char with digit in location" },
+      { "value": "EBILAEADXXX", "note": "11-char UAE bank SWIFT" }
+    ],
+    "invalid": [
+      { "value": "DEUT", "note": "Too short (4 chars)" },
+      { "value": "DEUTDEDB1", "note": "Invalid length (9 chars)" },
+      { "value": "DEUTDEDX123456", "note": "Too long (14 chars)" },
+      { "value": "1234DEDB", "note": "First 4 must be letters (bank code)" },
+      { "value": "DEUT12DB", "note": "5th-6th must be letters (country code)" },
+      { "value": "DEUTDE!B", "note": "Special character not allowed" }
+    ]
+  },
+  "trn": {
+    "valid": [
+      { "value": "100012345600003", "note": "15 digits" },
+      { "value": "100200300400003", "note": "15 digits" }
+    ],
+    "invalid": [
+      { "value": "10001234560000", "note": "14 digits – too short" },
+      { "value": "1000123456000031", "note": "16 digits – too long" },
+      { "value": "10001234560000A", "note": "Contains letter" },
+      { "value": "10001 234560000", "note": "Contains space" }
+    ]
+  },
+  "email": {
+    "valid": [
+      { "value": "user@example.com" },
+      { "value": "first.last+tag@domain.co.uk" }
+    ],
+    "invalid": [
+      { "value": "notanemail", "note": "No @ or domain" },
+      { "value": "@domain.com", "note": "No local part" },
+      { "value": "user@", "note": "No domain" }
+    ]
+  },
+  "phone": {
+    "valid": [
+      { "value": "+971501234567", "note": "UAE mobile" },
+      { "value": "+971 4 123-4567", "note": "UAE landline with spaces and hyphen" },
+      { "value": "00441234567890", "note": "UK international format" },
+      { "value": "1234567", "note": "7-char minimum" }
+    ],
+    "invalid": [
+      { "value": "123456", "note": "Only 6 chars – too short" },
+      { "value": "123456789012345678901", "note": "21 chars – too long" },
+      { "value": "abc+123", "note": "Letters not allowed" },
+      { "value": "-------", "note": "No digits" }
+    ]
+  },
+  "website": {
+    "valid": [
+      { "value": "https://www.example.com" },
+      { "value": "http://example.com/path?q=1" }
+    ],
+    "invalid": [
+      { "value": "ftp://example.com", "note": "Not http/https" },
+      { "value": "www.example.com", "note": "Missing scheme" },
+      { "value": "not a url", "note": "Not a URL at all" }
+    ]
+  },
+  "currency": {
+    "valid": ["AED", "USD", "EUR", "GBP"],
+    "invalid": ["XXX", "USDX", "123"]
+  },
+  "countryCode": {
+    "valid": ["AE", "GB", "US", "DE", "IN"],
+    "invalid": ["XX", "ZZ", "UAE", "12"]
+  },
+  "dates": {
+    "licenceIssue": {
+      "futureIsInvalid": true,
+      "pastIsValid": true
+    },
+    "licenceExpiry": {
+      "beforeIssueDateIsInvalid": true,
+      "expiredIsInvalid": true,
+      "sameDayAsIssueIsInvalid": true
+    },
+    "declarationDate": {
+      "futureIsInvalid": true
+    }
+  },
+  "transactionValue": {
+    "valid": [0, 1.5, 999999999999.99, 100000],
+    "invalid": [-1, 1000000000000, 1.123]
+  }
+}

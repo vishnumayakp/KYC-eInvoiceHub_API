@@ -46,10 +46,31 @@ namespace KYC_eInvoiceHub.Business.Services
         };
 
         private readonly AppDbContext _context;
+        private readonly ISectionService<DTOs.SupplierForm.Sections.HeaderSectionDto>? _headerService;
+        private readonly ISectionService<DTOs.SupplierForm.Sections.SectionA1Dto>? _a1Service;
+        private readonly ISectionService<DTOs.SupplierForm.Sections.SectionA2Dto>? _a2Service;
+        private readonly ISectionService<DTOs.SupplierForm.Sections.SectionA3Dto>? _a3Service;
+        private readonly IDocumentService? _documentService;
 
         public FormProgressService(AppDbContext context)
         {
             _context = context;
+        }
+
+        public FormProgressService(
+            AppDbContext context,
+            ISectionService<DTOs.SupplierForm.Sections.HeaderSectionDto>? headerService,
+            ISectionService<DTOs.SupplierForm.Sections.SectionA1Dto>? a1Service,
+            ISectionService<DTOs.SupplierForm.Sections.SectionA2Dto>? a2Service,
+            ISectionService<DTOs.SupplierForm.Sections.SectionA3Dto>? a3Service,
+            IDocumentService? documentService = null)
+        {
+            _context = context;
+            _headerService = headerService;
+            _a1Service = a1Service;
+            _a2Service = a2Service;
+            _a3Service = a3Service;
+            _documentService = documentService;
         }
 
         // ─── Pure helpers (no DB) ────────────────────────────────────────────
@@ -178,6 +199,27 @@ namespace KYC_eInvoiceHub.Business.Services
 
             var rows = await EnsureSectionStatusesAsync(supplierId, cancellationToken);
 
+            DTOs.SupplierForm.Sections.FullFormDataDto? fullData = null;
+            if (_headerService != null && _a1Service != null && _a2Service != null && _a3Service != null)
+            {
+                var decl = await _context.SupplierDeclarations.AsNoTracking().FirstOrDefaultAsync(d => d.SupplierId == supplierId, cancellationToken);
+                var secG = _documentService != null ? await _documentService.GetSectionGAsync(supplierId, cancellationToken) : null;
+
+                fullData = new DTOs.SupplierForm.Sections.FullFormDataDto
+                {
+                    Header = await _headerService.GetAsync(supplierId, cancellationToken),
+                    SectionA1 = await _a1Service.GetAsync(supplierId, cancellationToken),
+                    SectionA2 = await _a2Service.GetAsync(supplierId, cancellationToken),
+                    SectionA3 = await _a3Service.GetAsync(supplierId, cancellationToken),
+                    SectionG = secG,
+                    Declaration = new DTOs.SupplierForm.Sections.DeclarationMetadataDto
+                    {
+                        HasSignature = !string.IsNullOrWhiteSpace(decl?.SignatureFilePath),
+                        HasCompanyStamp = !string.IsNullOrWhiteSpace(decl?.CompanyStampFilePath)
+                    }
+                };
+            }
+
             return new FormSkeletonResponseDto
             {
                 SupplierCode = supplier.SupplierCode,
@@ -187,7 +229,8 @@ namespace KYC_eInvoiceHub.Business.Services
                 RecipientCustomer = RecipientCustomer,
                 OverallStatus = supplier.OverallStatus.ToString(),
                 IsLocked = IsLocked(supplier.OverallStatus),
-                Sections = BuildSections(rows)
+                Sections = BuildSections(rows),
+                Data = fullData
             };
         }
     }
