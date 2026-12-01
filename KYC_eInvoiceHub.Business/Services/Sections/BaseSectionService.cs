@@ -44,7 +44,7 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
                 .Select(s => s.OverallStatus)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved or OverallStatus.Rejected)
+            if (overallStatus is OverallStatus.Approved or OverallStatus.Rejected)
             {
                 throw new FormLockedException();
             }

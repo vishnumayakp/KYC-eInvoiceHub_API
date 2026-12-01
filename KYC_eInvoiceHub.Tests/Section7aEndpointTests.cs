@@ -286,7 +286,14 @@ namespace KYC_eInvoiceHub.Tests
         [Fact]
         public async Task FormLocked_Returns403_WhenSubmittedOrApproved()
         {
-            var supplier = await SeedSupplier("LCK1", OverallStatus.FormSubmitted);
+            // Submitted before Admin approval remains editable
+            var submittedSupplier = await SeedSupplier("SUB1", OverallStatus.FormSubmitted);
+            var submittedClient = CreateClient(TokenFor(submittedSupplier));
+            var editRes = await submittedClient.PutAsJsonAsync("/api/supplier/form/header", new HeaderSectionDto { SupplierName = "Edited After Submit" });
+            Assert.Equal(HttpStatusCode.OK, editRes.StatusCode);
+
+            // Once Approved by Admin, editing is permanently locked
+            var supplier = await SeedSupplier("LCK1", OverallStatus.Approved);
             var client = CreateClient(TokenFor(supplier));
 
             var res = await client.PutAsJsonAsync("/api/supplier/form/header", new HeaderSectionDto { SupplierName = "Locked" });

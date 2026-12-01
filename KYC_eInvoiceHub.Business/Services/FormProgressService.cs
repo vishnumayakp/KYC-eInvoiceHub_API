@@ -43,7 +43,7 @@ namespace KYC_eInvoiceHub.Business.Services
 
         private static readonly OverallStatus[] LockedStatuses =
         {
-            OverallStatus.FormSubmitted, OverallStatus.UnderAdminReview, OverallStatus.Approved, OverallStatus.Rejected
+            OverallStatus.Approved, OverallStatus.Rejected
         };
 
         private readonly AppDbContext _context;
@@ -81,7 +81,7 @@ namespace KYC_eInvoiceHub.Business.Services
         // ─── Pure helpers (no DB) ────────────────────────────────────────────
 
         public static bool IsLocked(OverallStatus status) =>
-            status is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved;
+            status is OverallStatus.Approved or OverallStatus.Rejected;
 
         /// <summary>Ordered list of the 11 sections; codes without a row are reported as NotStarted.</summary>
         public static List<SectionSummaryDto> BuildSections(IEnumerable<SupplierSectionStatus> statuses)

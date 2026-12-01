@@ -594,14 +594,23 @@ namespace KYC_eInvoiceHub.Business.Services
                     .FirstOrDefaultAsync(s => s.SupplierId == supplierId, cancellationToken)
                     ?? throw new KeyNotFoundException("Supplier not found.");
 
-                if (supplier.OverallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved)
+                if (supplier.OverallStatus is OverallStatus.Approved)
                 {
-                    throw new InvalidSubmissionStateException("ALREADY_SUBMITTED", "Your form has already been submitted.");
+                    throw new InvalidSubmissionStateException("ALREADY_SUBMITTED", "Your form has been approved and can no longer be modified.");
                 }
 
                 if (supplier.OverallStatus is OverallStatus.Rejected)
                 {
                     throw new InvalidSubmissionStateException("INVALID_STATE", "Form has been rejected and cannot be submitted.");
+                }
+
+                // Prevent accidental rapid double-click submissions when no section has been edited since submission
+                if (supplier.OverallStatus is OverallStatus.FormSubmitted &&
+                    supplier.SubmittedAt.HasValue &&
+                    (DateTime.UtcNow - supplier.SubmittedAt.Value) < TimeSpan.FromSeconds(5) &&
+                    !supplier.SectionStatuses.Any(s => s.LastSavedAt.HasValue && s.LastSavedAt.Value > supplier.SubmittedAt.Value))
+                {
+                    throw new InvalidSubmissionStateException("ALREADY_SUBMITTED", "Your form was just submitted.");
                 }
 
                 var report = await ValidateForSubmissionAsync(supplierId, cancellationToken);
@@ -612,7 +621,9 @@ namespace KYC_eInvoiceHub.Business.Services
 
                 var now = DateTime.UtcNow;
                 var previousStatus = supplier.OverallStatus;
-                var action = previousStatus == OverallStatus.AdditionalInformationRequired
+                var action = previousStatus is OverallStatus.AdditionalInformationRequired
+                    or OverallStatus.FormSubmitted
+                    or OverallStatus.UnderAdminReview
                     ? "FormResubmitted"
                     : "FormSubmitted";
 

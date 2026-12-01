@@ -148,9 +148,10 @@ namespace KYC_eInvoiceHub.Tests
         }
 
         [Theory]
-        [InlineData(OverallStatus.FormSubmitted, true)]
-        [InlineData(OverallStatus.UnderAdminReview, true)]
+        [InlineData(OverallStatus.FormSubmitted, false)]
+        [InlineData(OverallStatus.UnderAdminReview, false)]
         [InlineData(OverallStatus.Approved, true)]
+        [InlineData(OverallStatus.Rejected, true)]
         [InlineData(OverallStatus.Draft, false)]
         public async Task Form_IsLocked_PerStatus_AndCanSubmitAlwaysFalse(OverallStatus status, bool locked)
         {

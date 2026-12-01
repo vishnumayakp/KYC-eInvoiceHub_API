@@ -563,6 +563,19 @@ namespace KYC_eInvoiceHub.Tests
                 ("/api/supplier/form/section-h", new SectionHDto())
             };
 
+            // Before Admin approves, supplier can still edit the submitted form
+            var editBeforeApprove = await client.PutAsJsonAsync("/api/supplier/form/header", new HeaderSectionDto { SupplierName = "Updated Before Approval" });
+            Assert.Equal(HttpStatusCode.OK, editBeforeApprove.StatusCode);
+
+            // Once Admin approves the form, all edit and delete endpoints return 403 FORM_LOCKED
+            using (var approveScope = _factory.Services.CreateScope())
+            {
+                var db = approveScope.ServiceProvider.GetRequiredService<AppDbContext>();
+                var s = await db.Suppliers.FirstAsync(x => x.SupplierId == supplier.SupplierId);
+                s.OverallStatus = OverallStatus.Approved;
+                await db.SaveChangesAsync();
+            }
+
             foreach (var (url, body) in putEndpoints)
             {
                 var res = await client.PutAsJsonAsync(url, body);

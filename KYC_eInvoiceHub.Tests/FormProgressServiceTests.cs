@@ -131,13 +131,13 @@ namespace KYC_eInvoiceHub.Tests
         }
 
         [Theory]
-        [InlineData(OverallStatus.FormSubmitted, true)]
-        [InlineData(OverallStatus.UnderAdminReview, true)]
+        [InlineData(OverallStatus.FormSubmitted, false)]
+        [InlineData(OverallStatus.UnderAdminReview, false)]
         [InlineData(OverallStatus.Approved, true)]
         [InlineData(OverallStatus.Draft, false)]
         [InlineData(OverallStatus.FormCompleted, false)]
         [InlineData(OverallStatus.AdditionalInformationRequired, false)]
-        [InlineData(OverallStatus.Rejected, false)]
+        [InlineData(OverallStatus.Rejected, true)]
         public async Task GetFormSkeleton_IsLocked_ForSubmittedReviewApproved(OverallStatus overall, bool expectedLocked)
         {
             using var ctx = CreateContext();

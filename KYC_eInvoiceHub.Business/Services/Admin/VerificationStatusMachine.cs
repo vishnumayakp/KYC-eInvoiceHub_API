@@ -26,9 +26,14 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
             {
                 [OverallStatus.Draft] = new() { OverallStatus.FormSubmitted },
                 [OverallStatus.FormCompleted] = new() { OverallStatus.FormSubmitted },
-                [OverallStatus.FormSubmitted] = new() { OverallStatus.UnderAdminReview },
+                [OverallStatus.FormSubmitted] = new()
+                {
+                    OverallStatus.FormSubmitted,
+                    OverallStatus.UnderAdminReview
+                },
                 [OverallStatus.UnderAdminReview] = new()
                 {
+                    OverallStatus.FormSubmitted,
                     OverallStatus.AdditionalInformationRequired,
                     OverallStatus.Approved,
                     OverallStatus.Rejected

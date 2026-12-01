@@ -343,7 +343,7 @@ namespace KYC_eInvoiceHub.Tests
         [Fact]
         public async Task FormLocked_Returns403_AdditionalInfoRequired_AllowsUpload()
         {
-            var lockedSup = await SeedSupplier("LCKDOC", OverallStatus.FormSubmitted);
+            var lockedSup = await SeedSupplier("LCKDOC", OverallStatus.Approved);
             var clientLocked = CreateClient(TokenFor(lockedSup));
 
             var content = Encoding.ASCII.GetBytes("%PDF-1.7");
