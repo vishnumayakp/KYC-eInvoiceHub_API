@@ -10,6 +10,9 @@ namespace KYC_eInvoiceHub.Business.DTOs.Auth
         public int CompletionPercent { get; set; }
         public int CompletedCount { get; set; }
         public int TotalSections { get; set; }
+        public string? SubmissionReference { get; set; }
+        public DateTime? SubmittedAt { get; set; }
+        public string? AdminRemarks { get; set; }
         public List<SectionStatusItemDto> SectionStatuses { get; set; } = new();
     }
 

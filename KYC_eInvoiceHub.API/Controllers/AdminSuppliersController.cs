@@ -275,5 +275,37 @@ namespace KYC_eInvoiceHub.API.Controllers
                 return NotFound(new { status = 404, message = "Document not found." });
             }
         }
+
+        // GET /api/admin/suppliers/{supplierId}/signature/download
+        [HttpGet("{supplierId:int}/signature/download")]
+        public async Task<IActionResult> DownloadSupplierSignature(int supplierId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var fileResult = await _documentService.DownloadSignatureAsync(supplierId, isAdmin: true, cancellationToken);
+                Response.Headers.Append("X-Content-Type-Options", "nosniff");
+                return File(fileResult.Stream, fileResult.ContentType, fileResult.FileName);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { status = 404, message = "Signature not found." });
+            }
+        }
+
+        // GET /api/admin/suppliers/{supplierId}/company-stamp/download
+        [HttpGet("{supplierId:int}/company-stamp/download")]
+        public async Task<IActionResult> DownloadSupplierCompanyStamp(int supplierId, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var fileResult = await _documentService.DownloadCompanyStampAsync(supplierId, isAdmin: true, cancellationToken);
+                Response.Headers.Append("X-Content-Type-Options", "nosniff");
+                return File(fileResult.Stream, fileResult.ContentType, fileResult.FileName);
+            }
+            catch (KeyNotFoundException)
+            {
+                return NotFound(new { status = 404, message = "Company stamp not found." });
+            }
+        }
     }
 }

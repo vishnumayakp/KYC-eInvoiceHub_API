@@ -9,8 +9,9 @@ namespace KYC_eInvoiceHub.Business.Services
 {
     /// <summary>
     /// Single source of truth for supplier form progress. Reused by /supplier/me,
-    /// /supplier/form endpoints and (later) per-section save and final submission.
-    /// Never reads or returns Section I (SupplierInternalVerification) data.
+    /// /supplier/form endpoints, per-section save and final submission.
+    /// Never reads or returns Section I data except the dedicated safe AdminRemarks text
+    /// when OverallStatus is AdditionalInformationRequired.
     /// </summary>
     public class FormProgressService : IFormProgressService
     {
@@ -42,7 +43,7 @@ namespace KYC_eInvoiceHub.Business.Services
 
         private static readonly OverallStatus[] LockedStatuses =
         {
-            OverallStatus.FormSubmitted, OverallStatus.UnderAdminReview, OverallStatus.Approved
+            OverallStatus.FormSubmitted, OverallStatus.UnderAdminReview, OverallStatus.Approved, OverallStatus.Rejected
         };
 
         private readonly AppDbContext _context;
@@ -51,10 +52,12 @@ namespace KYC_eInvoiceHub.Business.Services
         private readonly ISectionService<DTOs.SupplierForm.Sections.SectionA2Dto>? _a2Service;
         private readonly ISectionService<DTOs.SupplierForm.Sections.SectionA3Dto>? _a3Service;
         private readonly IDocumentService? _documentService;
+        private readonly ISubmissionService _submissionService;
 
         public FormProgressService(AppDbContext context)
         {
             _context = context;
+            _submissionService = new SubmissionService(context);
         }
 
         public FormProgressService(
@@ -63,7 +66,8 @@ namespace KYC_eInvoiceHub.Business.Services
             ISectionService<DTOs.SupplierForm.Sections.SectionA1Dto>? a1Service,
             ISectionService<DTOs.SupplierForm.Sections.SectionA2Dto>? a2Service,
             ISectionService<DTOs.SupplierForm.Sections.SectionA3Dto>? a3Service,
-            IDocumentService? documentService = null)
+            IDocumentService? documentService = null,
+            ISubmissionService? submissionService = null)
         {
             _context = context;
             _headerService = headerService;
@@ -71,11 +75,13 @@ namespace KYC_eInvoiceHub.Business.Services
             _a2Service = a2Service;
             _a3Service = a3Service;
             _documentService = documentService;
+            _submissionService = submissionService ?? new SubmissionService(context);
         }
 
         // ─── Pure helpers (no DB) ────────────────────────────────────────────
 
-        public static bool IsLocked(OverallStatus status) => LockedStatuses.Contains(status);
+        public static bool IsLocked(OverallStatus status) =>
+            status is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved;
 
         /// <summary>Ordered list of the 11 sections; codes without a row are reported as NotStarted.</summary>
         public static List<SectionSummaryDto> BuildSections(IEnumerable<SupplierSectionStatus> statuses)
@@ -99,8 +105,18 @@ namespace KYC_eInvoiceHub.Business.Services
         }
 
         /// <summary>completionPercent = Completed sections / 11, rounded.</summary>
-        public static CompletionResult CalculateCompletion(IEnumerable<SupplierSectionStatus> statuses)
+        public static CompletionResult CalculateCompletion(IEnumerable<SupplierSectionStatus> statuses, OverallStatus? overallStatus = null)
         {
+            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.Approved)
+            {
+                return new CompletionResult
+                {
+                    CompletedCount = TotalSections,
+                    TotalSections = TotalSections,
+                    CompletionPercent = 100
+                };
+            }
+
             var completed = statuses
                 .Where(s => SectionTitles.ContainsKey(s.SectionCode) && s.Status == SectionStatus.Completed)
                 .Select(s => s.SectionCode)
@@ -154,30 +170,71 @@ namespace KYC_eInvoiceHub.Business.Services
             return rows;
         }
 
+        private async Task<string?> GetSafeAdminRemarksAsync(int supplierId, OverallStatus status, CancellationToken cancellationToken)
+        {
+            if (status != OverallStatus.AdditionalInformationRequired)
+                return null;
+
+            // Dedicated safe query projecting ONLY AdditionalInformationDetails text
+            var details = await _context.SupplierInternalVerifications
+                .AsNoTracking()
+                .Where(iv => iv.SupplierId == supplierId)
+                .Select(iv => iv.AdditionalInformationDetails)
+                .FirstOrDefaultAsync(cancellationToken);
+
+            return string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+        }
+
+        private async Task<string?> GetLatestSubmissionReferenceAsync(int supplierId, CancellationToken cancellationToken)
+        {
+            return await _context.SupplierSubmissionHistory
+                .AsNoTracking()
+                .Where(h => h.SupplierId == supplierId &&
+                            (h.Action == "FormSubmitted" || h.Action == "FormResubmitted"))
+                .OrderByDescending(h => h.CreatedAt)
+                .ThenByDescending(h => h.Id)
+                .Select(h => h.Remarks)
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+
         public async Task<FormStatusResponseDto> GetFormStatusAsync(int supplierId, CancellationToken cancellationToken = default)
         {
-            var overall = await _context.Suppliers
+            var supplierInfo = await _context.Suppliers
                 .AsNoTracking()
                 .Where(s => s.SupplierId == supplierId)
-                .Select(s => (OverallStatus?)s.OverallStatus)
+                .Select(s => new { s.OverallStatus, s.SubmittedAt })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new KeyNotFoundException("Supplier not found.");
 
             var rows = await EnsureSectionStatusesAsync(supplierId, cancellationToken);
-            var completion = CalculateCompletion(rows);
+            var completion = CalculateCompletion(rows, supplierInfo.OverallStatus);
+            var report = await _submissionService.ValidateForSubmissionAsync(supplierId, cancellationToken);
+            var adminRemarks = await GetSafeAdminRemarksAsync(supplierId, supplierInfo.OverallStatus, cancellationToken);
+            var submissionRef = await GetLatestSubmissionReferenceAsync(supplierId, cancellationToken);
+
+            var missingFromReport = report.Sections
+                .Where(s => !s.IsComplete)
+                .Select(s => new MissingSectionDto { SectionCode = s.SectionCode, Title = s.Title })
+                .ToList();
+
+            var missingByStatus = GetMissingSections(rows);
 
             return new FormStatusResponseDto
             {
-                OverallStatus = overall.ToString(),
+                OverallStatus = supplierInfo.OverallStatus.ToString(),
                 CompletionPercent = completion.CompletionPercent,
                 CompletedCount = completion.CompletedCount,
                 TotalSections = completion.TotalSections,
-                CanSubmit = false, // Final submission is enabled in a later phase.
-                MissingSections = GetMissingSections(rows),
+                CanSubmit = report.CanSubmit,
+                MissingSections = missingByStatus,
                 Sections = BuildSections(rows),
-                // Admin remarks will come from a safe, supplier-visible field exposed by Section I later.
-                // Section I data is never read here.
-                AdminRemarks = null
+                AdminRemarks = adminRemarks,
+                SubmissionReference = submissionRef,
+                SubmittedAt = supplierInfo.SubmittedAt,
+                MissingDocuments = report.MissingDocuments,
+                CrossSectionErrors = report.CrossSectionErrors,
+                Warnings = report.Warnings,
+                Report = report
             };
         }
 
@@ -192,12 +249,15 @@ namespace KYC_eInvoiceHub.Business.Services
                     s.Username,
                     s.LastLoginAt,
                     s.OverallStatus,
+                    s.SubmittedAt,
                     HeaderName = s.HeaderInformation != null ? s.HeaderInformation.SupplierName : null
                 })
                 .FirstOrDefaultAsync(cancellationToken)
                 ?? throw new KeyNotFoundException("Supplier not found.");
 
             var rows = await EnsureSectionStatusesAsync(supplierId, cancellationToken);
+            var adminRemarks = await GetSafeAdminRemarksAsync(supplierId, supplier.OverallStatus, cancellationToken);
+            var submissionRef = await GetLatestSubmissionReferenceAsync(supplierId, cancellationToken);
 
             DTOs.SupplierForm.Sections.FullFormDataDto? fullData = null;
             if (_headerService != null && _a1Service != null && _a2Service != null && _a3Service != null)
@@ -229,6 +289,9 @@ namespace KYC_eInvoiceHub.Business.Services
                 RecipientCustomer = RecipientCustomer,
                 OverallStatus = supplier.OverallStatus.ToString(),
                 IsLocked = IsLocked(supplier.OverallStatus),
+                SubmissionReference = submissionRef,
+                SubmittedAt = supplier.SubmittedAt,
+                AdminRemarks = adminRemarks,
                 Sections = BuildSections(rows),
                 Data = fullData
             };

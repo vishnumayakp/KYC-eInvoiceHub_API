@@ -2,6 +2,7 @@ using KYC_eInvoiceHub.Business.DTOs.Auth;
 using KYC_eInvoiceHub.Business.Interfaces;
 using KYC_eInvoiceHub.DataAccess.Context;
 using KYC_eInvoiceHub.DataAccess.Entities;
+using KYC_eInvoiceHub.DataAccess.Enums;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
@@ -405,7 +406,27 @@ namespace KYC_eInvoiceHub.Business.Services
             }
 
             // Reuse the shared completion logic (FormProgressService) – no duplicated rules.
-            var completion = FormProgressService.CalculateCompletion(supplier.SectionStatuses);
+            var completion = FormProgressService.CalculateCompletion(supplier.SectionStatuses, supplier.OverallStatus);
+
+            string? adminRemarks = null;
+            if (supplier.OverallStatus == OverallStatus.AdditionalInformationRequired)
+            {
+                var details = await _dbContext.SupplierInternalVerifications
+                    .AsNoTracking()
+                    .Where(iv => iv.SupplierId == supplierId)
+                    .Select(iv => iv.AdditionalInformationDetails)
+                    .FirstOrDefaultAsync(cancellationToken);
+                adminRemarks = string.IsNullOrWhiteSpace(details) ? null : details.Trim();
+            }
+
+            var submissionReference = await _dbContext.SupplierSubmissionHistory
+                .AsNoTracking()
+                .Where(h => h.SupplierId == supplierId &&
+                            (h.Action == "FormSubmitted" || h.Action == "FormResubmitted"))
+                .OrderByDescending(h => h.CreatedAt)
+                .ThenByDescending(h => h.Id)
+                .Select(h => h.Remarks)
+                .FirstOrDefaultAsync(cancellationToken);
 
             return new SupplierMeResponseDto
             {
@@ -417,6 +438,9 @@ namespace KYC_eInvoiceHub.Business.Services
                 CompletionPercent = completion.CompletionPercent,
                 CompletedCount = completion.CompletedCount,
                 TotalSections = completion.TotalSections,
+                SubmissionReference = submissionReference,
+                SubmittedAt = supplier.SubmittedAt,
+                AdminRemarks = adminRemarks,
                 SectionStatuses = FormProgressService.BuildSections(supplier.SectionStatuses)
                     .Select(s => new SectionStatusItemDto
                     {

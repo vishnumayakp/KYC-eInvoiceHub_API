@@ -26,6 +26,7 @@ namespace KYC_eInvoiceHub.API.Controllers
         private readonly ISectionService<SectionFDto> _fService;
         private readonly ISectionService<SectionHDto> _hService;
         private readonly IDocumentService _documentService;
+        private readonly ISubmissionService _submissionService;
 
         public SupplierFormController(
             IFormProgressService formProgressService,
@@ -39,7 +40,8 @@ namespace KYC_eInvoiceHub.API.Controllers
             ISectionService<SectionEDto> eService,
             ISectionService<SectionFDto> fService,
             ISectionService<SectionHDto> hService,
-            IDocumentService documentService)
+            IDocumentService documentService,
+            ISubmissionService submissionService)
         {
             _formProgressService = formProgressService;
             _headerService = headerService;
@@ -53,6 +55,7 @@ namespace KYC_eInvoiceHub.API.Controllers
             _fService = fService;
             _hService = hService;
             _documentService = documentService;
+            _submissionService = submissionService;
         }
 
         [HttpGet("status")]
@@ -75,6 +78,32 @@ namespace KYC_eInvoiceHub.API.Controllers
 
             var result = await _formProgressService.GetFormSkeletonAsync(supplierId, cancellationToken);
             return Ok(result);
+        }
+
+        [HttpPost("submit")]
+        [ProducesResponseType(typeof(SubmitFormResponseDto), StatusCodes.Status200OK)]
+        public async Task<IActionResult> SubmitForm(CancellationToken cancellationToken)
+        {
+            if (!TryGetSupplierId(out var supplierId))
+                return Unauthorized(new { message = "Invalid token claims." });
+
+            try
+            {
+                var result = await _submissionService.SubmitAsync(supplierId, cancellationToken);
+                return Ok(result);
+            }
+            catch (InvalidSubmissionStateException ex)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, new
+                {
+                    code = ex.Code,
+                    message = ex.Message
+                });
+            }
+            catch (SubmissionValidationException ex)
+            {
+                return BadRequest(ex.Report);
+            }
         }
 
         // ─── Header ─────────────────────────────────────────────────────────────

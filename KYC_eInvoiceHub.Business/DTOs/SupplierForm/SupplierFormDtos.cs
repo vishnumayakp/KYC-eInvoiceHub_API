@@ -1,3 +1,5 @@
+using KYC_eInvoiceHub.Business.Validation;
+
 namespace KYC_eInvoiceHub.Business.DTOs.SupplierForm
 {
     /// <summary>One form section as seen by the supplier. Never contains Section I data.</summary>
@@ -33,6 +35,12 @@ namespace KYC_eInvoiceHub.Business.DTOs.SupplierForm
         public List<MissingSectionDto> MissingSections { get; set; } = new();
         public List<SectionSummaryDto> Sections { get; set; } = new();
         public string? AdminRemarks { get; set; }
+        public string? SubmissionReference { get; set; }
+        public DateTime? SubmittedAt { get; set; }
+        public List<MissingDocumentDto> MissingDocuments { get; set; } = new();
+        public List<CrossSectionIssue> CrossSectionErrors { get; set; } = new();
+        public List<CrossSectionIssue> Warnings { get; set; } = new();
+        public SubmissionValidationReportDto? Report { get; set; }
     }
 
     /// <summary>GET /api/supplier/form</summary>
@@ -45,6 +53,9 @@ namespace KYC_eInvoiceHub.Business.DTOs.SupplierForm
         public string RecipientCustomer { get; set; } = string.Empty;
         public string OverallStatus { get; set; } = string.Empty;
         public bool IsLocked { get; set; }
+        public string? SubmissionReference { get; set; }
+        public DateTime? SubmittedAt { get; set; }
+        public string? AdminRemarks { get; set; }
         public List<SectionSummaryDto> Sections { get; set; } = new();
         public Sections.FullFormDataDto? Data { get; set; }
     }

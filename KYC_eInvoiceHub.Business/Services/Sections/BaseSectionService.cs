@@ -32,6 +32,8 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
         protected virtual Task<Dictionary<string, string[]>> GetWarningsAsync(int supplierId, TDto savedDto, CancellationToken cancellationToken)
             => Task.FromResult(new Dictionary<string, string[]>());
 
+        protected virtual SectionStatus DetermineSectionStatus(TEntity entity) => SectionStatus.Completed;
+
         protected static string? NullIfWhiteSpace(string? val) => string.IsNullOrWhiteSpace(val) ? null : val.Trim();
 
         protected async Task CheckFormLockedAsync(int supplierId, CancellationToken cancellationToken)
@@ -42,7 +44,7 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
                 .Select(s => s.OverallStatus)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved)
+            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved or OverallStatus.Rejected)
             {
                 throw new FormLockedException();
             }
@@ -107,7 +109,8 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
                 _context.Set<TEntity>().Add(entity);
             }
 
-            // Update SupplierSectionStatuses row to Completed
+            // Update SupplierSectionStatuses row using section-specific completion rule
+            var targetSectionStatus = DetermineSectionStatus(entity);
             var statusRow = supplier.SectionStatuses.FirstOrDefault(s => s.SectionCode == _sectionCode);
             if (statusRow == null)
             {
@@ -115,14 +118,14 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
                 {
                     SupplierId = supplierId,
                     SectionCode = _sectionCode,
-                    Status = SectionStatus.Completed,
+                    Status = targetSectionStatus,
                     LastSavedAt = now
                 };
                 supplier.SectionStatuses.Add(statusRow);
             }
             else
             {
-                statusRow.Status = SectionStatus.Completed;
+                statusRow.Status = targetSectionStatus;
                 statusRow.LastSavedAt = now;
             }
 

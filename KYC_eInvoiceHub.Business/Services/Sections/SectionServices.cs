@@ -389,7 +389,7 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
                 .Select(s => s.OverallStatus)
                 .FirstOrDefaultAsync(cancellationToken);
 
-            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved)
+            if (overallStatus is OverallStatus.FormSubmitted or OverallStatus.UnderAdminReview or OverallStatus.Approved or OverallStatus.Rejected)
                 throw new FormLockedException();
 
             var validationResult = await _validator.ValidateAsync(dto, cancellationToken);
@@ -752,6 +752,20 @@ namespace KYC_eInvoiceHub.Business.Services.Sections
             entity.AuthorisedSignatoryName = dto.AuthorisedSignatoryName.Trim();
             entity.Designation = dto.Designation.Trim();
             entity.DeclarationDate = dto.DeclarationDate ?? DateTime.UtcNow.Date;
+        }
+
+        protected override SectionStatus DetermineSectionStatus(SupplierDeclaration entity)
+        {
+            bool textValid = entity.ConfirmTrueAccurate &&
+                             entity.UndertakeNotifyChanges &&
+                             entity.UnderstandComplianceUse &&
+                             !string.IsNullOrWhiteSpace(entity.AuthorisedSignatoryName) &&
+                             !string.IsNullOrWhiteSpace(entity.Designation);
+
+            bool filesValid = !string.IsNullOrWhiteSpace(entity.SignatureFilePath) &&
+                              (!DocumentService.RequireCompanyStamp || !string.IsNullOrWhiteSpace(entity.CompanyStampFilePath));
+
+            return (textValid && filesValid) ? SectionStatus.Completed : SectionStatus.Saved;
         }
     }
 }

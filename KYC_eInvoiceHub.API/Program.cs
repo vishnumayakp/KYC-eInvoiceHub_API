@@ -91,6 +91,9 @@ builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.Supplie
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
 builder.Services.AddScoped<IDocumentRequirementService, DocumentRequirementService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
+builder.Services.AddSingleton<ISubmissionSnapshotStore>(InMemorySubmissionSnapshotStore.Default);
+builder.Services.AddScoped<ISubmissionService, SubmissionService>();
+builder.Services.AddScoped<IAdminVerificationService, KYC_eInvoiceHub.Business.Services.Admin.AdminVerificationService>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateSupplierValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<KYC_eInvoiceHub.Business.Validators.Sections.HeaderSectionValidator>();
 
