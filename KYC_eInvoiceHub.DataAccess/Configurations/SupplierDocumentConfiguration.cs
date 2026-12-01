@@ -23,6 +23,7 @@ namespace KYC_eInvoiceHub.DataAccess.Configurations
                 .HasConversion<string>()
                 .HasMaxLength(20)
                 .HasDefaultValue(UploadStatus.Pending);
+            builder.Property(x => x.ReviewNote).HasMaxLength(500);
             builder.Property(x => x.UploadedAt).HasColumnType("datetime2");
             builder.Property(x => x.CreatedAt).HasColumnType("datetime2");
             builder.Property(x => x.UpdatedAt).HasColumnType("datetime2");

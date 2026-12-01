@@ -25,11 +25,16 @@ namespace KYC_eInvoiceHub.DataAccess.Entities
         public string? ApprovedBy { get; set; }
         public DateTime? ReviewDate { get; set; }
         public DateTime? NextReviewDate { get; set; }
+        public string? RejectionReason { get; set; }
+        public DateTime? ReviewStartedAt { get; set; }
+        public int? ReviewedByAdminId { get; set; }
+        public byte[] RowVersion { get; set; } = Array.Empty<byte>();
         public int? UpdatedByAdminId { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
 
         public Supplier Supplier { get; set; } = null!;
         public AdminUser? UpdatedByAdmin { get; set; }
+        public AdminUser? ReviewedByAdmin { get; set; }
     }
 }

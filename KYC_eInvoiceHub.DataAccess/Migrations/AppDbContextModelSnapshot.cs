@@ -501,6 +501,10 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .HasMaxLength(20)
                         .HasColumnType("nvarchar(20)");
 
+                    b.Property<string>("ReviewNote")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
                     b.Property<string>("StoredFilePath")
                         .IsRequired()
                         .HasMaxLength(500)
@@ -754,12 +758,28 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                     b.Property<bool>("ReferredForTaxComplianceReview")
                         .HasColumnType("bit");
 
+                    b.Property<string>("RejectionReason")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
                     b.Property<DateTime?>("ReviewDate")
                         .HasColumnType("date");
+
+                    b.Property<DateTime?>("ReviewStartedAt")
+                        .HasColumnType("datetime2");
 
                     b.Property<string>("ReviewedBy")
                         .HasMaxLength(150)
                         .HasColumnType("nvarchar(150)");
+
+                    b.Property<int?>("ReviewedByAdminId")
+                        .HasColumnType("int");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
 
                     b.Property<bool>("StandardVerificationCompleted")
                         .HasColumnType("bit");
@@ -792,6 +812,8 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReviewedByAdminId");
 
                     b.HasIndex("SupplierId")
                         .IsUnique();
@@ -1084,6 +1106,48 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                     b.ToTable("SupplierSubmissionHistory", (string)null);
                 });
 
+            modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.SupplierSubmissionSnapshot", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("DataHash")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("DataJson")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("SubmissionReference")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("SubmittedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("SupplierId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Version")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SubmissionReference")
+                        .IsUnique();
+
+                    b.HasIndex("SupplierId", "Version")
+                        .IsUnique();
+
+                    b.ToTable("SupplierSubmissionSnapshots", (string)null);
+                });
+
             modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.Supplier", b =>
                 {
                     b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.AdminUser", "CreatedByAdmin")
@@ -1184,6 +1248,11 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
 
             modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.SupplierInternalVerification", b =>
                 {
+                    b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.AdminUser", "ReviewedByAdmin")
+                        .WithMany()
+                        .HasForeignKey("ReviewedByAdminId")
+                        .OnDelete(DeleteBehavior.NoAction);
+
                     b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.Supplier", "Supplier")
                         .WithOne("InternalVerification")
                         .HasForeignKey("KYC_eInvoiceHub.DataAccess.Entities.SupplierInternalVerification", "SupplierId")
@@ -1194,6 +1263,8 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .WithMany("InternalVerifications")
                         .HasForeignKey("UpdatedByAdminId")
                         .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("ReviewedByAdmin");
 
                     b.Navigation("Supplier");
 
@@ -1255,6 +1326,17 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                     b.Navigation("Supplier");
                 });
 
+            modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.SupplierSubmissionSnapshot", b =>
+                {
+                    b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.Supplier", "Supplier")
+                        .WithMany("SubmissionSnapshots")
+                        .HasForeignKey("SupplierId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Supplier");
+                });
+
             modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.AdminUser", b =>
                 {
                     b.Navigation("CreatedSuppliers");
@@ -1291,6 +1373,8 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                     b.Navigation("SectionStatuses");
 
                     b.Navigation("SubmissionHistory");
+
+                    b.Navigation("SubmissionSnapshots");
                 });
 #pragma warning restore 612, 618
         }

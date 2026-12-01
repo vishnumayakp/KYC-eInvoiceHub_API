@@ -15,6 +15,92 @@ using Microsoft.EntityFrameworkCore;
 
 namespace KYC_eInvoiceHub.Business.Services
 {
+    public class EfSubmissionSnapshotStore : ISubmissionSnapshotStore
+    {
+        private readonly AppDbContext _context;
+
+        public EfSubmissionSnapshotStore(AppDbContext context)
+        {
+            _context = context;
+        }
+
+        public async Task<SubmissionSnapshotRecordDto> SaveSnapshotAsync(
+            int supplierId,
+            int version,
+            string submissionReference,
+            DateTime submittedAt,
+            string dataJson,
+            string dataHash,
+            CancellationToken cancellationToken = default)
+        {
+            var entity = new SupplierSubmissionSnapshot
+            {
+                SupplierId = supplierId,
+                Version = version,
+                SubmissionReference = submissionReference,
+                SubmittedAt = submittedAt,
+                DataJson = dataJson,
+                DataHash = dataHash
+            };
+
+            _context.SupplierSubmissionSnapshots.Add(entity);
+            await _context.SaveChangesAsync(cancellationToken);
+
+            return new SubmissionSnapshotRecordDto
+            {
+                Id = entity.Id,
+                SupplierId = entity.SupplierId,
+                Version = entity.Version,
+                SubmissionReference = entity.SubmissionReference,
+                SubmittedAt = entity.SubmittedAt,
+                DataJson = entity.DataJson,
+                DataHash = entity.DataHash
+            };
+        }
+
+        public async Task<IReadOnlyList<SubmissionSnapshotRecordDto>> GetSnapshotsForSupplierAsync(
+            int supplierId,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.SupplierSubmissionSnapshots
+                .AsNoTracking()
+                .Where(s => s.SupplierId == supplierId)
+                .OrderBy(s => s.Version)
+                .Select(s => new SubmissionSnapshotRecordDto
+                {
+                    Id = s.Id,
+                    SupplierId = s.SupplierId,
+                    Version = s.Version,
+                    SubmissionReference = s.SubmissionReference,
+                    SubmittedAt = s.SubmittedAt,
+                    DataJson = s.DataJson,
+                    DataHash = s.DataHash
+                })
+                .ToListAsync(cancellationToken);
+        }
+
+        public async Task<SubmissionSnapshotRecordDto?> GetSnapshotByVersionAsync(
+            int supplierId,
+            int version,
+            CancellationToken cancellationToken = default)
+        {
+            return await _context.SupplierSubmissionSnapshots
+                .AsNoTracking()
+                .Where(s => s.SupplierId == supplierId && s.Version == version)
+                .Select(s => new SubmissionSnapshotRecordDto
+                {
+                    Id = s.Id,
+                    SupplierId = s.SupplierId,
+                    Version = s.Version,
+                    SubmissionReference = s.SubmissionReference,
+                    SubmittedAt = s.SubmittedAt,
+                    DataJson = s.DataJson,
+                    DataHash = s.DataHash
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+        }
+    }
+
     public class InMemorySubmissionSnapshotStore : ISubmissionSnapshotStore
     {
         public static readonly InMemorySubmissionSnapshotStore Default = new();
@@ -106,7 +192,7 @@ namespace KYC_eInvoiceHub.Business.Services
         {
             _context = context;
             _requirementService = requirementService ?? new DocumentRequirementService(context);
-            _snapshotStore = snapshotStore ?? InMemorySubmissionSnapshotStore.Default;
+            _snapshotStore = snapshotStore ?? new EfSubmissionSnapshotStore(context);
         }
 
         public async Task<SubmissionValidationReportDto> ValidateForSubmissionAsync(
@@ -584,13 +670,13 @@ namespace KYC_eInvoiceHub.Business.Services
                 var snapshotHash = ComputeSha256Hex(snapshotJson);
 
                 await _context.SaveChangesAsync(cancellationToken);
+                await _snapshotStore.SaveSnapshotAsync(
+                    supplierId, version, submissionReference, now, snapshotJson, snapshotHash, cancellationToken);
+
                 if (tx != null)
                 {
                     await tx.CommitAsync(cancellationToken);
                 }
-
-                await _snapshotStore.SaveSnapshotAsync(
-                    supplierId, version, submissionReference, now, snapshotJson, snapshotHash, cancellationToken);
 
                 return new SubmitFormResponseDto
                 {

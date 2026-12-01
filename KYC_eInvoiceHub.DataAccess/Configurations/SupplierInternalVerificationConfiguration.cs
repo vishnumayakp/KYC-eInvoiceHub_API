@@ -20,6 +20,9 @@ namespace KYC_eInvoiceHub.DataAccess.Configurations
             builder.Property(x => x.ApprovedBy).HasMaxLength(150);
             builder.Property(x => x.ReviewDate).HasColumnType("date");
             builder.Property(x => x.NextReviewDate).HasColumnType("date");
+            builder.Property(x => x.RejectionReason).HasMaxLength(1000);
+            builder.Property(x => x.ReviewStartedAt).HasColumnType("datetime2");
+            builder.Property(x => x.RowVersion).IsRowVersion();
             builder.Property(x => x.CreatedAt).HasColumnType("datetime2");
             builder.Property(x => x.UpdatedAt).HasColumnType("datetime2");
 
@@ -33,6 +36,11 @@ namespace KYC_eInvoiceHub.DataAccess.Configurations
                 .WithMany(a => a.InternalVerifications)
                 .HasForeignKey(x => x.UpdatedByAdminId)
                 .OnDelete(DeleteBehavior.Restrict);
+
+            builder.HasOne(x => x.ReviewedByAdmin)
+                .WithMany()
+                .HasForeignKey(x => x.ReviewedByAdminId)
+                .OnDelete(DeleteBehavior.NoAction);
         }
     }
 }

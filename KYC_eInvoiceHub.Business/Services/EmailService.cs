@@ -84,7 +84,6 @@ If you have any questions, please contact the Safari Hypermarket Procurement Tea
                 message.Body = bodyBuilder.ToMessageBody();
 
                 using var client = new SmtpClient();
-                client.ServerCertificateValidationCallback = (s, c, h, e) => true;
 
                 var secureSocketOptions = useSsl ? SecureSocketOptions.SslOnConnect : SecureSocketOptions.StartTlsWhenAvailable;
                 await client.ConnectAsync(smtpHost, port, secureSocketOptions);

@@ -12,6 +12,9 @@ namespace KYC_eInvoiceHub.Business.Services
 {
     public class AuthService : IAuthService
     {
+        private static readonly string DummyBcryptHash =
+            BCrypt.Net.BCrypt.HashPassword("DummyTimingEqualization#2026", workFactor: 11);
+
         private readonly AppDbContext _dbContext;
         private readonly IJwtTokenService _jwtTokenService;
         private readonly IConfiguration _configuration;
@@ -44,6 +47,8 @@ namespace KYC_eInvoiceHub.Business.Services
 
             if (admin == null || !admin.IsActive)
             {
+                // Equalize response timing to mitigate user enumeration
+                _passwordHasher.VerifyHashedPassword(new AdminUser(), _passwordHasher.HashPassword(new AdminUser(), "DummyTiming#2026"), request.Password);
                 return null;
             }
 
@@ -87,7 +92,8 @@ namespace KYC_eInvoiceHub.Business.Services
 
             if (supplier == null)
             {
-                // No valid FK -> do NOT write history
+                // Equalize response timing to mitigate Supplier ID enumeration; no valid FK -> do NOT write history
+                BCrypt.Net.BCrypt.Verify(request.Password, DummyBcryptHash);
                 return new SupplierLoginResult
                 {
                     IsSuccess = false,
@@ -265,7 +271,12 @@ namespace KYC_eInvoiceHub.Business.Services
                 throw new ArgumentException("Current password is incorrect.");
             }
 
-            // Prevent new password from equaling Supplier ID or username
+            // Prevent new password from equaling current password, Supplier ID or username
+            if (string.Equals(request.NewPassword, request.CurrentPassword, StringComparison.Ordinal))
+            {
+                throw new ArgumentException("New password cannot be the same as the current password.");
+            }
+
             if (string.Equals(request.NewPassword, supplier.SupplierCode, StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(request.NewPassword, supplier.Username, StringComparison.OrdinalIgnoreCase))
             {

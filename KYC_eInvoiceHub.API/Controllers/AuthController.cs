@@ -3,6 +3,7 @@ using KYC_eInvoiceHub.Business.DTOs.Auth;
 using KYC_eInvoiceHub.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using System.Security.Claims;
 
 namespace KYC_eInvoiceHub.API.Controllers
@@ -27,6 +28,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         [HttpPost("admin/login")]
         [AllowAnonymous]
+        [EnableRateLimiting("auth-strict")]
         public async Task<IActionResult> AdminLogin(
             [FromBody] AdminLoginRequestDto request,
             CancellationToken cancellationToken)
@@ -42,6 +44,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         [HttpPost("supplier/login")]
         [AllowAnonymous]
+        [EnableRateLimiting("auth-strict")]
         public async Task<IActionResult> SupplierLogin(
             [FromBody] SupplierLoginRequestDto request,
             CancellationToken cancellationToken)
@@ -76,6 +79,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         [HttpPost("supplier/change-default-password")]
         [Authorize(Roles = "Supplier")]
+        [EnableRateLimiting("auth-strict")]
         public async Task<IActionResult> ChangeDefaultPassword(
             [FromBody] ChangeDefaultPasswordRequestDto request,
             CancellationToken cancellationToken)

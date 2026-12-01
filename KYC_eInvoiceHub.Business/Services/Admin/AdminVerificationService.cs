@@ -1,4 +1,3 @@
-using System.Collections.Concurrent;
 using FluentValidation;
 using KYC_eInvoiceHub.Business.DTOs.Admin;
 using KYC_eInvoiceHub.Business.DTOs.SupplierForm;
@@ -21,12 +20,6 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
             "TradeLicenceVerified",
             "BankDetailsVerified"
         };
-
-        // Sidecar stores for fields awaiting the approved Phase 11 DB migration
-        // (RejectionReason, ReviewStartedAt, Document ReviewNote)
-        private static readonly ConcurrentDictionary<int, string> RejectionReasons = new();
-        private static readonly ConcurrentDictionary<int, DateTime> ReviewStartedTimestamps = new();
-        private static readonly ConcurrentDictionary<int, string> DocumentReviewNotes = new();
 
         private readonly AppDbContext _context;
         private readonly IDocumentRequirementService _requirementService;
@@ -259,7 +252,25 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
                 VerificationStatusMachine.EnsureTransition(supplier.OverallStatus, OverallStatus.UnderAdminReview);
                 supplier.OverallStatus = OverallStatus.UnderAdminReview;
                 supplier.UpdatedAt = now;
-                ReviewStartedTimestamps[supplierId] = now;
+
+                if (supplier.InternalVerification == null)
+                {
+                    supplier.InternalVerification = new SupplierInternalVerification
+                    {
+                        SupplierId = supplierId,
+                        ReviewStartedAt = now,
+                        ReviewedByAdminId = adminUserId,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+                    _context.SupplierInternalVerifications.Add(supplier.InternalVerification);
+                }
+                else
+                {
+                    supplier.InternalVerification.ReviewStartedAt ??= now;
+                    supplier.InternalVerification.ReviewedByAdminId ??= adminUserId;
+                    supplier.InternalVerification.UpdatedAt = now;
+                }
 
                 _context.SupplierSubmissionHistory.Add(new SupplierSubmissionHistory
                 {
@@ -292,7 +303,7 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
             {
                 var isReqNow = reqMap.TryGetValue(cat.Code, out var r) && r;
                 uploadedByCode.TryGetValue(cat.Code, out var doc);
-                string? reviewNote = doc != null && DocumentReviewNotes.TryGetValue(doc.Id, out var note) ? note : null;
+                string? reviewNote = doc?.ReviewNote;
 
                 return new AdminDocumentMetadataDto
                 {
@@ -330,9 +341,8 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
                 .Select(h => h.Remarks)
                 .FirstOrDefault();
 
-            var reviewStarted = ReviewStartedTimestamps.TryGetValue(supplierId, out var rs)
-                ? rs
-                : supplier.SubmissionHistory
+            var reviewStarted = supplier.InternalVerification?.ReviewStartedAt
+                ?? supplier.SubmissionHistory
                     .Where(h => h.Action == "ReviewStarted")
                     .OrderByDescending(h => h.CreatedAt)
                     .Select(h => (DateTime?)h.CreatedAt)
@@ -361,7 +371,7 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
                 SubmittedAt = supplier.SubmittedAt,
                 ReviewStartedAt = reviewStarted,
                 DaysWaiting = daysWaiting,
-                RejectionReason = RejectionReasons.TryGetValue(supplierId, out var rej) ? rej : null,
+                RejectionReason = supplier.InternalVerification?.RejectionReason,
                 IsReadOnly = VerificationStatusMachine.IsTerminal(supplier.OverallStatus),
                 Header = supplier.HeaderInformation == null ? null : new HeaderSectionDto
                 {
@@ -773,11 +783,24 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
             var now = DateTime.UtcNow;
             supplier.OverallStatus = OverallStatus.Rejected;
             supplier.UpdatedAt = now;
-            RejectionReasons[supplierId] = reason;
 
-            if (supplier.InternalVerification != null)
+            if (supplier.InternalVerification == null)
+            {
+                supplier.InternalVerification = new SupplierInternalVerification
+                {
+                    SupplierId = supplierId,
+                    SupplierApproved = false,
+                    RejectionReason = reason,
+                    UpdatedByAdminId = adminUserId,
+                    CreatedAt = now,
+                    UpdatedAt = now
+                };
+                _context.SupplierInternalVerifications.Add(supplier.InternalVerification);
+            }
+            else
             {
                 supplier.InternalVerification.SupplierApproved = false;
+                supplier.InternalVerification.RejectionReason = reason;
                 supplier.InternalVerification.UpdatedByAdminId = adminUserId;
                 supplier.InternalVerification.UpdatedAt = now;
             }
@@ -836,12 +859,8 @@ namespace KYC_eInvoiceHub.Business.Services.Admin
 
             var now = DateTime.UtcNow;
             doc.UploadStatus = targetStatus;
+            doc.ReviewNote = string.IsNullOrWhiteSpace(note) ? null : note;
             doc.UpdatedAt = now;
-
-            if (!string.IsNullOrWhiteSpace(note))
-                DocumentReviewNotes[doc.Id] = note;
-            else
-                DocumentReviewNotes.TryRemove(doc.Id, out _);
 
             // History remarks hold document type code only (never file names or notes)
             _context.SupplierSubmissionHistory.Add(new SupplierSubmissionHistory

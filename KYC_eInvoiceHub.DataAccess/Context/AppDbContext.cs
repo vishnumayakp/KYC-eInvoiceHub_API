@@ -33,6 +33,7 @@ namespace KYC_eInvoiceHub.DataAccess.Context
         public DbSet<SupplierDocument> SupplierDocuments { get; set; }
         public DbSet<SupplierSectionStatus> SupplierSectionStatuses { get; set; }
         public DbSet<SupplierSubmissionHistory> SupplierSubmissionHistory { get; set; }
+        public DbSet<SupplierSubmissionSnapshot> SupplierSubmissionSnapshots { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {

@@ -447,12 +447,12 @@ namespace KYC_eInvoiceHub.Business.Services
             int row = 2;
             foreach (var item in credentials)
             {
-                worksheet.Cell(row, 1).SetValue(item.SupplierCode);
-                worksheet.Cell(row, 2).SetValue(item.Username);
-                worksheet.Cell(row, 3).SetValue(item.Email ?? string.Empty);
-                worksheet.Cell(row, 4).SetValue(item.TemporaryPassword);
+                worksheet.Cell(row, 1).SetValue(EscapeFormulaForExport(item.SupplierCode));
+                worksheet.Cell(row, 2).SetValue(EscapeFormulaForExport(item.Username));
+                worksheet.Cell(row, 3).SetValue(EscapeFormulaForExport(item.Email ?? string.Empty));
+                worksheet.Cell(row, 4).SetValue(EscapeFormulaForExport(item.TemporaryPassword));
                 worksheet.Cell(row, 4).Style.Font.FontName = "Consolas";
-                worksheet.Cell(row, 5).SetValue(item.EmailStatus);
+                worksheet.Cell(row, 5).SetValue(EscapeFormulaForExport(item.EmailStatus));
                 row++;
             }
 
@@ -480,6 +480,22 @@ namespace KYC_eInvoiceHub.Business.Services
             if (bytesRead < 4 || headerBytes[0] != 0x50 || headerBytes[1] != 0x4B || headerBytes[2] != 0x03 || headerBytes[3] != 0x04)
             {
                 throw new ArgumentException("The uploaded file is not a valid Excel (.xlsx) file.");
+            }
+            fileStream.Position = 0;
+
+            // Zip-bomb protection: cap total uncompressed entry size at 50 MB
+            const long maxUncompressedBytes = 50L * 1024 * 1024;
+            using (var archive = new System.IO.Compression.ZipArchive(fileStream, System.IO.Compression.ZipArchiveMode.Read, leaveOpen: true))
+            {
+                long totalUncompressed = 0;
+                foreach (var entry in archive.Entries)
+                {
+                    totalUncompressed += entry.Length;
+                    if (totalUncompressed > maxUncompressedBytes)
+                    {
+                        throw new ArgumentException("The uploaded Excel file exceeds the maximum allowed uncompressed size.");
+                    }
+                }
             }
             fileStream.Position = 0;
 
@@ -748,6 +764,17 @@ namespace KYC_eInvoiceHub.Business.Services
             if (string.IsNullOrEmpty(input)) return string.Empty;
             // Strip leading =, +, -, @ to prevent formula injection
             return input.TrimStart('=', '+', '-', '@').Trim();
+        }
+
+        public static string EscapeFormulaForExport(string? input)
+        {
+            if (string.IsNullOrEmpty(input)) return string.Empty;
+            char first = input[0];
+            if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+            {
+                return "'" + input;
+            }
+            return input;
         }
     }
 }

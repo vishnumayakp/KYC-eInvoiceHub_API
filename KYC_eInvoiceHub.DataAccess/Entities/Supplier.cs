@@ -43,5 +43,6 @@ namespace KYC_eInvoiceHub.DataAccess.Entities
         public ICollection<SupplierDocument> Documents { get; set; } = new List<SupplierDocument>();
         public ICollection<SupplierSectionStatus> SectionStatuses { get; set; } = new List<SupplierSectionStatus>();
         public ICollection<SupplierSubmissionHistory> SubmissionHistory { get; set; } = new List<SupplierSubmissionHistory>();
+        public ICollection<SupplierSubmissionSnapshot> SubmissionSnapshots { get; set; } = new List<SupplierSubmissionSnapshot>();
     }
 }

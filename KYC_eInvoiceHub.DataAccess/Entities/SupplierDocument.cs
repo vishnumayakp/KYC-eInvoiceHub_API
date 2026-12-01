@@ -14,6 +14,7 @@ namespace KYC_eInvoiceHub.DataAccess.Entities
         public string ContentType { get; set; } = string.Empty;
         public long FileSizeBytes { get; set; }
         public UploadStatus UploadStatus { get; set; } = UploadStatus.Pending;
+        public string? ReviewNote { get; set; }
         public DateTime? UploadedAt { get; set; }
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }

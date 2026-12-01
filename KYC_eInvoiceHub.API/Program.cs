@@ -1,23 +1,29 @@
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using FluentValidation;
 using KYC_eInvoiceHub.API.Authorization;
 using KYC_eInvoiceHub.API.Data;
 using KYC_eInvoiceHub.API.Middleware;
-using KYC_eInvoiceHub.Business.DTOs.Admin;
 using KYC_eInvoiceHub.Business.Interfaces;
 using KYC_eInvoiceHub.Business.Services;
 using KYC_eInvoiceHub.Business.Validators;
 using KYC_eInvoiceHub.DataAccess.Context;
-using KYC_eInvoiceHub.DataAccess.Interfaces;
-using KYC_eInvoiceHub.DataAccess.Repositories;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// ─── Kestrel Security Limits (remove Server header, cap request body at 10 MB) ─
+builder.WebHost.ConfigureKestrel(options =>
+{
+    options.AddServerHeader = false;
+    options.Limits.MaxRequestBodySize = 10 * 1024 * 1024;
+});
 
 // ─── Database ─────────────────────────────────────────────────────────────────
 builder.Services.AddDbContext<AppDbContext>(options =>
@@ -26,6 +32,10 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 // ─── JWT Bearer Authentication & Authorization ────────────────────────────────
 var jwtSection = builder.Configuration.GetSection("Jwt");
 var jwtKey = jwtSection["Key"] ?? throw new InvalidOperationException("Jwt:Key is not configured.");
+if (Encoding.UTF8.GetByteCount(jwtKey) < 32)
+{
+    throw new InvalidOperationException("Jwt:Key must be at least 32 bytes (256 bits).");
+}
 var jwtIssuer = jwtSection["Issuer"] ?? "KYC_eInvoiceHub.API";
 var jwtAudience = jwtSection["Audience"] ?? "KYC_eInvoiceHub.Frontend";
 
@@ -45,6 +55,7 @@ builder.Services
             ValidateIssuerSigningKey = true,
             ValidIssuer = jwtIssuer,
             ValidAudience = jwtAudience,
+            ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey)),
             ClockSkew = TimeSpan.Zero
         };
@@ -67,10 +78,37 @@ builder.Services
 
 builder.Services.AddAuthorization(options =>
 {
+    options.FallbackPolicy = new AuthorizationPolicyBuilder()
+        .RequireAuthenticatedUser()
+        .Build();
+
     options.AddPolicy("RequirePasswordChanged", policy =>
         policy.Requirements.Add(new PasswordChangedRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, PasswordChangedHandler>();
+
+// ─── Built-in Rate Limiting ───────────────────────────────────────────────────
+var authPermitLimit = int.TryParse(builder.Configuration["RateLimiting:AuthPermitLimit"], out var apl) ? apl : 20;
+var uploadPermitLimit = int.TryParse(builder.Configuration["RateLimiting:UploadPermitLimit"], out var upl) ? upl : 30;
+
+builder.Services.AddRateLimiter(options =>
+{
+    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+
+    options.AddFixedWindowLimiter("auth-strict", limiter =>
+    {
+        limiter.PermitLimit = authPermitLimit;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+
+    options.AddFixedWindowLimiter("upload-limit", limiter =>
+    {
+        limiter.PermitLimit = uploadPermitLimit;
+        limiter.Window = TimeSpan.FromMinutes(1);
+        limiter.QueueLimit = 0;
+    });
+});
 
 // ─── Application Services ─────────────────────────────────────────────────────
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
@@ -89,22 +127,14 @@ builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.Supplie
 builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionFDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionFService>();
 builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionHDto>, KYC_eInvoiceHub.Business.Services.Sections.SectionHService>();
 builder.Services.AddScoped<IFileStorageService, LocalFileStorageService>();
+builder.Services.AddScoped<IVirusScanner, NoOpVirusScanner>();
 builder.Services.AddScoped<IDocumentRequirementService, DocumentRequirementService>();
 builder.Services.AddScoped<IDocumentService, DocumentService>();
-builder.Services.AddSingleton<ISubmissionSnapshotStore>(InMemorySubmissionSnapshotStore.Default);
+builder.Services.AddScoped<ISubmissionSnapshotStore, EfSubmissionSnapshotStore>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<IAdminVerificationService, KYC_eInvoiceHub.Business.Services.Admin.AdminVerificationService>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateSupplierValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<KYC_eInvoiceHub.Business.Validators.Sections.HeaderSectionValidator>();
-
-// Existing sample registrations:
-builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
-builder.Services.AddScoped<IEmployeeService, EmployeeService>();
-
-// Phase 4+: SupplierManagementService, ExcelImportService
-// Phase 7+: SupplierFormService, SectionValidationService
-// Phase 8+: DocumentStorageService
-// Phase 11+: AdminVerificationService
 
 // ─── Controllers ─────────────────────────────────────────────────────────────
 builder.Services.AddControllers()
@@ -114,7 +144,7 @@ builder.Services.AddControllers()
         options.JsonSerializerOptions.WriteIndented = true;
     });
 
-// ─── Swagger / OpenAPI with JWT Bearer Security Definition ───────────────────
+// ─── Swagger / OpenAPI (Development only) ────────────────────────────────────
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(c =>
 {
@@ -151,24 +181,25 @@ builder.Services.AddSwaggerGen(c =>
     });
 });
 
-// ─── CORS ─────────────────────────────────────────────────────────────────────
+// ─── CORS (explicit origins, methods, headers; no wildcard) ──────────────────
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>()
-    ?? new[] { "http://localhost:5173", "http://localhost:3000" };
+    ?? new[] { "http://localhost:5173" };
 
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("ReactFrontend", policy =>
         policy.WithOrigins(allowedOrigins)
-              .AllowAnyHeader()
-              .AllowAnyMethod());
+              .WithMethods("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS")
+              .WithHeaders("Authorization", "Content-Type", "Accept"));
 });
 
 var app = builder.Build();
 
-// ─── Seed Initial Admin User ──────────────────────────────────────────────────
+// ─── Seed Initial Admin User (from configuration only) ───────────────────────
 await AdminSeeder.SeedAsync(app.Services);
 
-// ─── Global Exception Handling Middleware ─────────────────────────────────────
+// ─── Security Headers & Global Exception Handling ────────────────────────────
+app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // ─── Middleware Pipeline ──────────────────────────────────────────────────────
@@ -181,9 +212,14 @@ if (app.Environment.IsDevelopment())
         c.RoutePrefix = "swagger";
     });
 }
+else
+{
+    app.UseHsts();
+}
 
 app.UseHttpsRedirection();
 app.UseCors("ReactFrontend");
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

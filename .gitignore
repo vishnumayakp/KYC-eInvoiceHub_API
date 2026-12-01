@@ -9,3 +9,5 @@ obj/
 appsettings.Development.json
 KYC_eInvoiceHub.API/appsettings.Development.json
 Storage/
+TestResults/
+KYC_eInvoiceHub.Tests/TestResults/
