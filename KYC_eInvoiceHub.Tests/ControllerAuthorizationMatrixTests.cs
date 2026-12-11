@@ -86,6 +86,7 @@ namespace KYC_eInvoiceHub.Tests
             Assert.DoesNotContain(controllers, c => c.Name == "EmployeesController");
 
             var routesChecked = 0;
+            var discoveredRoutes = new List<string>();
             var client = _factory.CreateClient();
 
             foreach (var controller in controllers)
@@ -172,11 +173,21 @@ namespace KYC_eInvoiceHub.Tests
                         Assert.NotEqual(HttpStatusCode.Forbidden, res.StatusCode);
                     }
 
+                    discoveredRoutes.Add($"{verb.Method} {template}");
                     routesChecked++;
                 }
             }
 
-            Assert.True(routesChecked >= 38, $"Expected at least 38 protected endpoints across all controllers, checked {routesChecked}.");
+            Assert.Contains(discoveredRoutes, r => r.Equals("GET api/supplier/export/excel", StringComparison.OrdinalIgnoreCase));
+            Assert.Contains(discoveredRoutes, r => r.Equals("GET api/admin/verifications/{supplierId:int}/export/excel", StringComparison.OrdinalIgnoreCase));
+            Assert.True(routesChecked >= 41, $"Expected at least 41 protected endpoints across all controllers, checked {routesChecked}.");
+
+            // Default-password supplier must receive 403 Forbidden on supplier export endpoint
+            using (var reqRestricted = BuildRequest(HttpMethod.Get, "/api/supplier/export/excel", restrictedSupplierToken, usesForm: false))
+            {
+                var res = await client.SendAsync(reqRestricted);
+                Assert.Equal(HttpStatusCode.Forbidden, res.StatusCode);
+            }
         }
 
         [Fact]

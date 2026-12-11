@@ -15,7 +15,6 @@ namespace KYC_eInvoiceHub.Business.Services
     public class SupplierAccountService : ISupplierAccountService
     {
         private readonly AppDbContext _context;
-        private readonly IEmailService _emailService;
         private readonly IConfiguration _configuration;
         private readonly ILogger<SupplierAccountService> _logger;
 
@@ -40,12 +39,10 @@ namespace KYC_eInvoiceHub.Business.Services
 
         public SupplierAccountService(
             AppDbContext context,
-            IEmailService emailService,
             IConfiguration configuration,
             ILogger<SupplierAccountService> logger)
         {
             _context = context;
-            _emailService = emailService;
             _configuration = configuration;
             _logger = logger;
         }
@@ -123,16 +120,7 @@ namespace KYC_eInvoiceHub.Business.Services
                 CreatedAt = DateTime.UtcNow
             });
 
-            // Dispatch Email if email provided (Failure does NOT fail creation)
-            if (!string.IsNullOrWhiteSpace(sanitizedEmail))
-            {
-                var emailSent = await _emailService.SendCredentialsEmailAsync(sanitizedEmail, sanitizedCode, tempPassword);
-                supplier.CredentialsEmailStatus = emailSent ? CredentialsEmailStatus.Sent : CredentialsEmailStatus.Failed;
-            }
-            else
-            {
-                supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
-            }
+            supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
 
             _context.Suppliers.Add(supplier);
             await _context.SaveChangesAsync();
@@ -164,11 +152,7 @@ namespace KYC_eInvoiceHub.Business.Services
             supplier.TempPasswordExpiresAt = DateTime.UtcNow.AddDays(expiryDays);
             supplier.UpdatedAt = DateTime.UtcNow;
 
-            if (!string.IsNullOrWhiteSpace(supplier.Email))
-            {
-                var emailSent = await _emailService.SendCredentialsEmailAsync(supplier.Email, supplier.SupplierCode, tempPassword);
-                supplier.CredentialsEmailStatus = emailSent ? CredentialsEmailStatus.Sent : CredentialsEmailStatus.Failed;
-            }
+            supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
 
             _context.SupplierSubmissionHistory.Add(new SupplierSubmissionHistory
             {
@@ -214,11 +198,7 @@ namespace KYC_eInvoiceHub.Business.Services
             supplier.TempPasswordExpiresAt = DateTime.UtcNow.AddDays(expiryDays);
             supplier.UpdatedAt = DateTime.UtcNow;
 
-            if (!string.IsNullOrWhiteSpace(supplier.Email))
-            {
-                var emailSent = await _emailService.SendCredentialsEmailAsync(supplier.Email, supplier.SupplierCode, tempPassword);
-                supplier.CredentialsEmailStatus = emailSent ? CredentialsEmailStatus.Sent : CredentialsEmailStatus.Failed;
-            }
+            supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
 
             _context.SupplierSubmissionHistory.Add(new SupplierSubmissionHistory
             {
@@ -529,10 +509,11 @@ namespace KYC_eInvoiceHub.Business.Services
                 throw new ArgumentException($"Missing required column header(s): {string.Join(", ", missing)}.");
             }
 
+            var maxImportRows = _configuration.GetValue<int?>("SupplierPortal:MaxImportRows") ?? 2000;
             var usedRows = worksheet.RowsUsed().Skip(1).ToList();
-            if (usedRows.Count > 2000)
+            if (usedRows.Count > maxImportRows)
             {
-                throw new ArgumentException("Excel import exceeds the maximum limit of 2,000 rows.");
+                throw new ArgumentException($"Excel import exceeds the maximum limit of {maxImportRows:N0} rows.");
             }
 
             var summary = new ImportSummaryDto
@@ -635,14 +616,13 @@ namespace KYC_eInvoiceHub.Business.Services
                 existingDbCodes.Add(codeLower);
 
                 var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
-                var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, 11);
 
                 var supplier = new Supplier
                 {
                     SupplierCode = code,
                     Username = username,
                     Email = email,
-                    PasswordHash = passwordHash,
+                    PasswordHash = string.Empty,
                     IsDefaultPassword = true,
                     IsActive = true,
                     OverallStatus = OverallStatus.Draft,
@@ -711,19 +691,19 @@ namespace KYC_eInvoiceHub.Business.Services
         {
             if (batch.Count == 0) return;
 
+            // Hash passwords in parallel across CPU cores before opening the DB transaction
+            Parallel.ForEach(batch, item =>
+            {
+                item.supplier.PasswordHash = BCrypt.Net.BCrypt.HashPassword(item.plainPassword, 11);
+            });
+
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
                 foreach (var item in batch)
                 {
-                    // Dispatch email if provided (Failure does NOT stop creation)
-                    if (!string.IsNullOrWhiteSpace(item.supplier.Email))
-                    {
-                        var emailSent = await _emailService.SendCredentialsEmailAsync(item.supplier.Email, item.supplier.SupplierCode, item.plainPassword);
-                        item.supplier.CredentialsEmailStatus = emailSent ? CredentialsEmailStatus.Sent : CredentialsEmailStatus.Failed;
-                        item.credDto.EmailStatus = item.supplier.CredentialsEmailStatus.ToString();
-                    }
-
+                    item.supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
+                    item.credDto.EmailStatus = item.supplier.CredentialsEmailStatus.ToString();
                     _context.Suppliers.Add(item.supplier);
                 }
 

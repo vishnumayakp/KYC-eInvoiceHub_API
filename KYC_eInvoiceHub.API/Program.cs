@@ -3,10 +3,10 @@ using System.Text.Json;
 using System.Threading.RateLimiting;
 using FluentValidation;
 using KYC_eInvoiceHub.API.Authorization;
-using KYC_eInvoiceHub.API.Data;
 using KYC_eInvoiceHub.API.Middleware;
 using KYC_eInvoiceHub.Business.Interfaces;
 using KYC_eInvoiceHub.Business.Services;
+using KYC_eInvoiceHub.Business.Services.Export;
 using KYC_eInvoiceHub.Business.Validators;
 using KYC_eInvoiceHub.DataAccess.Context;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -90,6 +90,7 @@ builder.Services.AddSingleton<IAuthorizationHandler, PasswordChangedHandler>();
 // ─── Built-in Rate Limiting ───────────────────────────────────────────────────
 var authPermitLimit = int.TryParse(builder.Configuration["RateLimiting:AuthPermitLimit"], out var apl) ? apl : 20;
 var uploadPermitLimit = int.TryParse(builder.Configuration["RateLimiting:UploadPermitLimit"], out var upl) ? upl : 30;
+var exportPermitLimit = int.TryParse(builder.Configuration["RateLimiting:ExportPermitLimit"], out var epl) ? epl : ExcelExportDefaults.DefaultExportRateLimitPerMinute;
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -108,14 +109,30 @@ builder.Services.AddRateLimiter(options =>
         limiter.Window = TimeSpan.FromMinutes(1);
         limiter.QueueLimit = 0;
     });
+
+    options.AddPolicy("export", httpContext =>
+    {
+        var userKey = httpContext.User?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value
+            ?? httpContext.Connection.RemoteIpAddress?.ToString()
+            ?? "anonymous";
+        var roleKey = httpContext.User?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value ?? "anon";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"export:{roleKey}:{userKey}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = exportPermitLimit,
+                Window = TimeSpan.FromMinutes(1),
+                QueueLimit = 0
+            });
+    });
 });
 
 // ─── Application Services ─────────────────────────────────────────────────────
 builder.Services.AddScoped<IJwtTokenService, JwtTokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
-builder.Services.AddScoped<IEmailService, EmailService>();
 builder.Services.AddScoped<ISupplierAccountService, SupplierAccountService>();
 builder.Services.AddScoped<IFormProgressService, FormProgressService>();
+builder.Services.AddScoped<IExcelExportService, ExcelExportService>();
 builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.HeaderSectionDto>, KYC_eInvoiceHub.Business.Services.Sections.HeaderSectionService>();
 builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionA1Dto>, KYC_eInvoiceHub.Business.Services.Sections.SectionA1Service>();
 builder.Services.AddScoped<ISectionService<KYC_eInvoiceHub.Business.DTOs.SupplierForm.Sections.SectionA2Dto>, KYC_eInvoiceHub.Business.Services.Sections.SectionA2Service>();
@@ -195,9 +212,6 @@ builder.Services.AddCors(options =>
 
 var app = builder.Build();
 
-// ─── Seed Initial Admin User (from configuration only) ───────────────────────
-await AdminSeeder.SeedAsync(app.Services);
-
 // ─── Security Headers & Global Exception Handling ────────────────────────────
 app.UseMiddleware<SecurityHeadersMiddleware>();
 app.UseMiddleware<GlobalExceptionMiddleware>();
@@ -219,9 +233,9 @@ else
 
 app.UseHttpsRedirection();
 app.UseCors("ReactFrontend");
-app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 app.MapControllers();
 
 app.Run();

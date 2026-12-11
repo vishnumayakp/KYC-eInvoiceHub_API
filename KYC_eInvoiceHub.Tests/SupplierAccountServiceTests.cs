@@ -43,19 +43,11 @@ namespace KYC_eInvoiceHub.Tests
                 .Build();
         }
 
-        private Mock<IEmailService> CreateEmailService(bool succeed = true)
-        {
-            var mock = new Mock<IEmailService>();
-            mock.Setup(s => s.SendCredentialsEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(succeed);
-            return mock;
-        }
-
-        private SupplierAccountService GetService(AppDbContext ctx, IEmailService? emailService = null)
+        private SupplierAccountService GetService(AppDbContext ctx)
         {
             var logger = Mock.Of<ILogger<SupplierAccountService>>();
             var cfg = CreateConfiguration();
-            return new SupplierAccountService(ctx, emailService ?? CreateEmailService().Object, cfg, logger);
+            return new SupplierAccountService(ctx, cfg, logger);
         }
 
         // Helper to extract BCrypt hash verification
@@ -76,7 +68,7 @@ namespace KYC_eInvoiceHub.Tests
             Assert.Equal("UserOne", result.Username);
             Assert.Equal("user@example.com", result.Email);
             Assert.False(string.IsNullOrEmpty(result.TemporaryPassword));
-            Assert.Equal("Sent", result.EmailStatus);
+            Assert.Equal("NotProvided", result.EmailStatus);
 
             // Verify supplier entity
             var supplier = await ctx.Suppliers.FirstAsync();
@@ -149,15 +141,14 @@ namespace KYC_eInvoiceHub.Tests
         }
 
         [Fact]
-        public async Task CreateAsync_EmailFailure_DoesNotFailCreation_AndSetsStatusFailed()
+        public async Task CreateAsync_WithEmail_DoesNotSendEmail_AndSetsStatusNotProvided()
         {
             var ctx = CreateContext();
-            var emailMock = CreateEmailService(succeed: false);
-            var service = GetService(ctx, emailMock.Object);
-            var result = await service.CreateAsync("EMFAIL001", "User", "fail@example.com", null);
-            Assert.Equal("Failed", result.EmailStatus);
+            var service = GetService(ctx);
+            var result = await service.CreateAsync("EMFAIL001", "User", "user2@example.com", null);
+            Assert.Equal("NotProvided", result.EmailStatus);
             var supplier = await ctx.Suppliers.FirstAsync();
-            Assert.Equal(KYC_eInvoiceHub.DataAccess.Enums.CredentialsEmailStatus.Failed, supplier.CredentialsEmailStatus);
+            Assert.Equal(KYC_eInvoiceHub.DataAccess.Enums.CredentialsEmailStatus.NotProvided, supplier.CredentialsEmailStatus);
         }
 
         [Fact]

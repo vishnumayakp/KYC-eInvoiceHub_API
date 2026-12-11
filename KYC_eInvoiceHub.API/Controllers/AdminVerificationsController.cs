@@ -3,8 +3,10 @@ using FluentValidation;
 using KYC_eInvoiceHub.Business.DTOs.Admin;
 using KYC_eInvoiceHub.Business.Interfaces;
 using KYC_eInvoiceHub.Business.Services.Admin;
+using KYC_eInvoiceHub.Business.Services.Export;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace KYC_eInvoiceHub.API.Controllers
 {
@@ -18,10 +20,14 @@ namespace KYC_eInvoiceHub.API.Controllers
     public class AdminVerificationsController : ControllerBase
     {
         private readonly IAdminVerificationService _verificationService;
+        private readonly IExcelExportService _excelExportService;
 
-        public AdminVerificationsController(IAdminVerificationService verificationService)
+        public AdminVerificationsController(
+            IAdminVerificationService verificationService,
+            IExcelExportService excelExportService)
         {
             _verificationService = verificationService;
+            _excelExportService = excelExportService;
         }
 
         private bool TryGetAdminId(out int adminId)
@@ -246,6 +252,60 @@ namespace KYC_eInvoiceHub.API.Controllers
             catch (KeyNotFoundException ex)
             {
                 return NotFound(new { message = ex.Message });
+            }
+        }
+
+        [HttpGet("{supplierId:int}/export/excel")]
+        [EnableRateLimiting("export")]
+        public async Task<IActionResult> ExportSupplierExcel(int supplierId, CancellationToken cancellationToken)
+        {
+            if (!TryGetAdminId(out var adminId))
+                return Unauthorized(new { message = "Invalid admin token claims." });
+
+            try
+            {
+                var result = await _excelExportService.BuildSupplierWorkbookAsync(
+                    supplierId,
+                    ExportAudience.Admin,
+                    adminUserId: adminId,
+                    cancellationToken);
+
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                Response.Headers["Cache-Control"] = "no-store";
+                return File(result.Content, ExcelExportDefaults.ExcelContentType, result.FileName);
+            }
+            catch (KeyNotFoundException ex)
+            {
+                return NotFound(new { message = ex.Message });
+            }
+            catch (ExportNotAvailableException ex)
+            {
+                return StatusCode(StatusCodes.Status409Conflict, new { code = ex.ErrorCode, message = ex.Message });
+            }
+        }
+
+        [HttpGet("export/excel")]
+        [EnableRateLimiting("export")]
+        public async Task<IActionResult> ExportBulkExcel([FromQuery] ReviewQueueQueryDto query, CancellationToken cancellationToken)
+        {
+            if (!TryGetAdminId(out var adminId))
+                return Unauthorized(new { message = "Invalid admin token claims." });
+
+            try
+            {
+                var result = await _excelExportService.BuildBulkWorkbookAsync(
+                    query,
+                    adminId,
+                    maxRowsOverride: null,
+                    cancellationToken);
+
+                Response.Headers["X-Content-Type-Options"] = "nosniff";
+                Response.Headers["Cache-Control"] = "no-store";
+                return File(result.Content, ExcelExportDefaults.ExcelContentType, result.FileName);
+            }
+            catch (ExportTooLargeException ex)
+            {
+                return BadRequest(new { code = ex.ErrorCode, message = ex.Message, rowCount = ex.RowCount, maxRows = ex.MaxRows });
             }
         }
 

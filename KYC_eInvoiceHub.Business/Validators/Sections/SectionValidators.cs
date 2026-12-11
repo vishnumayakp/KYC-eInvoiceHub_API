@@ -370,7 +370,7 @@ namespace KYC_eInvoiceHub.Business.Validators.Sections
                 .UseRule(v => ValidationRules.ValidateFreeText(v, "Bank Name", 200, required: true));
 
             RuleFor(x => x.BankCountry)
-                .UseRule(v => ValidationRules.ValidateCountryCode(v));
+                .UseRule(v => ValidationRules.ValidateFreeText(v, "Bank Country", 100, required: true));
 
             RuleFor(x => x.AccountHolderName)
                 .UseRule(v => ValidationRules.ValidateFreeText(v, "Account Holder Name", 250, required: true));

@@ -42,14 +42,6 @@ namespace KYC_eInvoiceHub.Tests
                 .Build();
         }
 
-        private Mock<IEmailService> CreateEmailService(bool success = true)
-        {
-            var mock = new Mock<IEmailService>();
-            mock.Setup(s => s.SendCredentialsEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(success);
-            return mock;
-        }
-
         private IJwtTokenService CreateJwtService()
         {
             var mock = new Mock<IJwtTokenService>();

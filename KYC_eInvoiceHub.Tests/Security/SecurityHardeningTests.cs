@@ -156,7 +156,6 @@ namespace KYC_eInvoiceHub.Tests.Security
             using var db = new AppDbContext(opts);
             var svc = new SupplierAccountService(
                 db,
-                Mock.Of<IEmailService>(),
                 new ConfigurationBuilder().Build(),
                 Mock.Of<ILogger<SupplierAccountService>>());
 

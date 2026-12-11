@@ -24,13 +24,10 @@ namespace KYC_eInvoiceHub.Tests
 
         private static SupplierAccountService CreateService(AppDbContext ctx)
         {
-            var email = new Mock<IEmailService>();
-            email.Setup(e => e.SendCredentialsEmailAsync(It.IsAny<string>(), It.IsAny<string>(), It.IsAny<string>()))
-                .ReturnsAsync(true);
             var cfg = new ConfigurationBuilder()
                 .AddInMemoryCollection(new Dictionary<string, string?> { ["SupplierPortal:TempPasswordExpiryDays"] = "7" })
                 .Build();
-            return new SupplierAccountService(ctx, email.Object, cfg, Mock.Of<ILogger<SupplierAccountService>>());
+            return new SupplierAccountService(ctx, cfg, Mock.Of<ILogger<SupplierAccountService>>());
         }
 
         [Fact]
