@@ -1,5 +1,6 @@
 using System.Security.Claims;
 using FluentValidation;
+using KYC_eInvoiceHub.API.Authorization;
 using KYC_eInvoiceHub.Business.DTOs.Admin;
 using KYC_eInvoiceHub.Business.Interfaces;
 using KYC_eInvoiceHub.Business.Services.Admin;
@@ -14,7 +15,7 @@ namespace KYC_eInvoiceHub.API.Controllers
     /// Phase 11a: Admin Verification, Section I, Review Queue & Audit endpoints.
     /// Strictly Admin-only; RequirePasswordChanged policy does NOT apply.
     /// </summary>
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = Policies.AdminPortalAccess)]
     [ApiController]
     [Route("api/admin/verifications")]
     public class AdminVerificationsController : ControllerBase

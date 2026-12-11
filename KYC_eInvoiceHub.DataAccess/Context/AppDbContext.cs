@@ -14,6 +14,7 @@ namespace KYC_eInvoiceHub.DataAccess.Context
 
         // Master Tables
         public DbSet<AdminUser> AdminUsers { get; set; }
+        public DbSet<AdminUserAuditLog> AdminUserAuditLogs { get; set; }
         public DbSet<Supplier> Suppliers { get; set; }
 
         // Sectional 1:1 Tables

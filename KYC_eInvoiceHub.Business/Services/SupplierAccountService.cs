@@ -47,6 +47,12 @@ namespace KYC_eInvoiceHub.Business.Services
             _logger = logger;
         }
 
+        private int GetTempPasswordBcryptCost()
+        {
+            var configured = _configuration.GetValue<int?>("SupplierPortal:TempPasswordBcryptCost") ?? 10;
+            return Math.Clamp(configured, 4, 31);
+        }
+
         public async Task<CreatedCredentialsDto> CreateAsync(string code, string username, string? email, int? adminId = null)
         {
             var sanitizedCode = SanitizeFormulaChars(code?.Trim() ?? string.Empty);
@@ -81,7 +87,7 @@ namespace KYC_eInvoiceHub.Business.Services
 
             int expiryDays = _configuration.GetValue<int?>("SupplierPortal:TempPasswordExpiryDays") ?? 7;
             var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, 11);
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, GetTempPasswordBcryptCost());
 
             var supplier = new Supplier
             {
@@ -143,7 +149,7 @@ namespace KYC_eInvoiceHub.Business.Services
 
             int expiryDays = _configuration.GetValue<int?>("SupplierPortal:TempPasswordExpiryDays") ?? 7;
             var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, 11);
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, GetTempPasswordBcryptCost());
 
             supplier.PasswordHash = passwordHash;
             supplier.IsDefaultPassword = true;
@@ -189,7 +195,7 @@ namespace KYC_eInvoiceHub.Business.Services
 
             int expiryDays = _configuration.GetValue<int?>("SupplierPortal:TempPasswordExpiryDays") ?? 7;
             var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
-            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, 11);
+            var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, GetTempPasswordBcryptCost());
 
             supplier.PasswordHash = passwordHash;
             supplier.IsDefaultPassword = true;
@@ -529,10 +535,8 @@ namespace KYC_eInvoiceHub.Business.Services
             var seenFileCodes = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
             int expiryDays = _configuration.GetValue<int?>("SupplierPortal:TempPasswordExpiryDays") ?? 7;
-
-            // We will batch process in chunks of 50
-            const int batchSize = 50;
-            var currentBatchSuppliers = new List<(Supplier supplier, string plainPassword, CreatedCredentialsDto credDto)>();
+            int tempBcryptCost = GetTempPasswordBcryptCost();
+            var validRows = new List<(int RowNumber, string Code, string Username, string? Email)>();
 
             for (int i = 0; i < usedRows.Count; i++)
             {
@@ -611,72 +615,81 @@ namespace KYC_eInvoiceHub.Business.Services
                     continue;
                 }
 
-                // Valid row! Add to seen and build entity
                 seenFileCodes.Add(codeLower);
                 existingDbCodes.Add(codeLower);
-
-                var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
-
-                var supplier = new Supplier
-                {
-                    SupplierCode = code,
-                    Username = username,
-                    Email = email,
-                    PasswordHash = string.Empty,
-                    IsDefaultPassword = true,
-                    IsActive = true,
-                    OverallStatus = OverallStatus.Draft,
-                    CredentialsEmailStatus = string.IsNullOrWhiteSpace(email) ? CredentialsEmailStatus.NotProvided : CredentialsEmailStatus.NotProvided,
-                    TempPasswordExpiresAt = DateTime.UtcNow.AddDays(expiryDays),
-                    CreatedByAdminId = adminId,
-                    CreatedAt = DateTime.UtcNow,
-                    UpdatedAt = DateTime.UtcNow
-                };
-
-                foreach (var sc in SectionCodes)
-                {
-                    supplier.SectionStatuses.Add(new SupplierSectionStatus
-                    {
-                        SectionCode = sc,
-                        Status = SectionStatus.NotStarted
-                    });
-                }
-
-                supplier.SubmissionHistory.Add(new SupplierSubmissionHistory
-                {
-                    Action = "AccountCreated",
-                    PreviousStatus = string.Empty,
-                    NewStatus = OverallStatus.Draft.ToString(),
-                    Remarks = $"Supplier account imported from Excel row {rowNumber}",
-                    PerformedByRole = "Admin",
-                    PerformedByUserId = adminId ?? 1,
-                    CreatedAt = DateTime.UtcNow
-                });
-
-                var credDto = new CreatedCredentialsDto
-                {
-                    SupplierCode = code,
-                    Username = username,
-                    Email = email,
-                    TemporaryPassword = tempPassword,
-                    EmailStatus = supplier.CredentialsEmailStatus.ToString()
-                };
-
-                currentBatchSuppliers.Add((supplier, tempPassword, credDto));
-
-                // If batch full or end of rows, commit
-                if (currentBatchSuppliers.Count >= batchSize || i == usedRows.Count - 1)
-                {
-                    await ProcessBatchAsync(currentBatchSuppliers, summary);
-                    currentBatchSuppliers.Clear();
-                }
+                validRows.Add((rowNumber, code, username, email));
             }
 
-            // If any remaining in batch
-            if (currentBatchSuppliers.Count > 0)
+            // Generate temporary passwords and BCrypt hashes in parallel while preserving original row order
+            var prepared = new (int RowNumber, Supplier Supplier, CreatedCredentialsDto CredDto)[validRows.Count];
+            var now = DateTime.UtcNow;
+            var expiresAt = now.AddDays(expiryDays);
+
+            await Parallel.ForEachAsync(
+                Enumerable.Range(0, validRows.Count),
+                new ParallelOptions { MaxDegreeOfParallelism = Environment.ProcessorCount },
+                (idx, _) =>
+                {
+                    var item = validRows[idx];
+                    var tempPassword = PasswordGenerator.GenerateTemporaryPassword(8);
+                    var passwordHash = BCrypt.Net.BCrypt.HashPassword(tempPassword, tempBcryptCost);
+
+                    var supplier = new Supplier
+                    {
+                        SupplierCode = item.Code,
+                        Username = item.Username,
+                        Email = item.Email,
+                        PasswordHash = passwordHash,
+                        IsDefaultPassword = true,
+                        IsActive = true,
+                        OverallStatus = OverallStatus.Draft,
+                        CredentialsEmailStatus = CredentialsEmailStatus.NotProvided,
+                        TempPasswordExpiresAt = expiresAt,
+                        CreatedByAdminId = adminId,
+                        CreatedAt = now,
+                        UpdatedAt = now
+                    };
+
+                    foreach (var sc in SectionCodes)
+                    {
+                        supplier.SectionStatuses.Add(new SupplierSectionStatus
+                        {
+                            SectionCode = sc,
+                            Status = SectionStatus.NotStarted
+                        });
+                    }
+
+                    supplier.SubmissionHistory.Add(new SupplierSubmissionHistory
+                    {
+                        Action = "AccountCreated",
+                        PreviousStatus = string.Empty,
+                        NewStatus = OverallStatus.Draft.ToString(),
+                        Remarks = $"Supplier account imported from Excel row {item.RowNumber}",
+                        PerformedByRole = "Admin",
+                        PerformedByUserId = adminId ?? 1,
+                        CreatedAt = now
+                    });
+
+                    var credDto = new CreatedCredentialsDto
+                    {
+                        SupplierCode = item.Code,
+                        Username = item.Username,
+                        Email = item.Email,
+                        TemporaryPassword = tempPassword,
+                        EmailStatus = supplier.CredentialsEmailStatus.ToString()
+                    };
+
+                    prepared[idx] = (item.RowNumber, supplier, credDto);
+                    return ValueTask.CompletedTask;
+                });
+
+            // Save suppliers in batches of 50 in original row order
+            const int batchSize = 50;
+            for (int offset = 0; offset < prepared.Length; offset += batchSize)
             {
-                await ProcessBatchAsync(currentBatchSuppliers, summary);
-                currentBatchSuppliers.Clear();
+                var count = Math.Min(batchSize, prepared.Length - offset);
+                var batch = new ArraySegment<(int RowNumber, Supplier Supplier, CreatedCredentialsDto CredDto)>(prepared, offset, count);
+                await ProcessBatchAsync(batch, summary);
             }
 
             summary.CreatedCount = summary.Created.Count;
@@ -686,25 +699,19 @@ namespace KYC_eInvoiceHub.Business.Services
         }
 
         private async Task ProcessBatchAsync(
-            List<(Supplier supplier, string plainPassword, CreatedCredentialsDto credDto)> batch,
+            IReadOnlyList<(int RowNumber, Supplier Supplier, CreatedCredentialsDto CredDto)> batch,
             ImportSummaryDto summary)
         {
             if (batch.Count == 0) return;
-
-            // Hash passwords in parallel across CPU cores before opening the DB transaction
-            Parallel.ForEach(batch, item =>
-            {
-                item.supplier.PasswordHash = BCrypt.Net.BCrypt.HashPassword(item.plainPassword, 11);
-            });
 
             using var transaction = await _context.Database.BeginTransactionAsync();
             try
             {
                 foreach (var item in batch)
                 {
-                    item.supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
-                    item.credDto.EmailStatus = item.supplier.CredentialsEmailStatus.ToString();
-                    _context.Suppliers.Add(item.supplier);
+                    item.Supplier.CredentialsEmailStatus = CredentialsEmailStatus.NotProvided;
+                    item.CredDto.EmailStatus = item.Supplier.CredentialsEmailStatus.ToString();
+                    _context.Suppliers.Add(item.Supplier);
                 }
 
                 await _context.SaveChangesAsync();
@@ -712,20 +719,19 @@ namespace KYC_eInvoiceHub.Business.Services
 
                 foreach (var item in batch)
                 {
-                    summary.Created.Add(item.credDto);
+                    summary.Created.Add(item.CredDto);
                 }
             }
             catch (Exception ex)
             {
                 await transaction.RollbackAsync();
                 _logger.LogError(ex, "Failed to persist batch of {Count} suppliers during Excel import.", batch.Count);
-                // Mark batch rows as failed
                 foreach (var item in batch)
                 {
                     summary.Failed.Add(new ImportFailedRowDto
                     {
-                        RowNumber = 0,
-                        SupplierCode = item.supplier.SupplierCode,
+                        RowNumber = item.RowNumber,
+                        SupplierCode = item.Supplier.SupplierCode,
                         Reason = "Database error while saving batch: " + ex.Message
                     });
                 }

@@ -1,4 +1,5 @@
 using FluentValidation;
+using KYC_eInvoiceHub.API.Authorization;
 using KYC_eInvoiceHub.Business.DTOs.Admin;
 using KYC_eInvoiceHub.Business.Interfaces;
 using Microsoft.AspNetCore.Authorization;
@@ -7,7 +8,7 @@ using System.Security.Claims;
 
 namespace KYC_eInvoiceHub.API.Controllers
 {
-    [Authorize(Roles = "Admin")]
+    [Authorize(Policy = Policies.AdminPortalAccess)]
     [ApiController]
     [Route("api/admin/suppliers")]
     public class AdminSuppliersController : ControllerBase
@@ -164,6 +165,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         // PUT /api/admin/suppliers/{id}
         [HttpPut("{id:int}")]
+        [Authorize(Policy = Policies.AdminOnly)]
         public async Task<IActionResult> UpdateSupplier(int id, [FromBody] UpdateSupplierRequestDto dto)
         {
             var validation = await _updateValidator.ValidateAsync(dto);
@@ -196,6 +198,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         // PATCH /api/admin/suppliers/{id}/status
         [HttpPatch("{id:int}/status")]
+        [Authorize(Policy = Policies.AdminOnly)]
         public async Task<IActionResult> UpdateStatus(int id, [FromBody] UpdateStatusRequestDto dto)
         {
             var adminId = GetCurrentAdminId();
@@ -210,6 +213,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         // POST /api/admin/suppliers/{id}/reset-password
         [HttpPost("{id:int}/reset-password")]
+        [Authorize(Policy = Policies.AdminOnly)]
         public async Task<IActionResult> ResetPassword(int id)
         {
             try
@@ -226,6 +230,7 @@ namespace KYC_eInvoiceHub.API.Controllers
 
         // POST /api/admin/suppliers/{id}/resend-credentials
         [HttpPost("{id:int}/resend-credentials")]
+        [Authorize(Policy = Policies.AdminOnly)]
         public async Task<IActionResult> ResendCredentials(int id)
         {
             try

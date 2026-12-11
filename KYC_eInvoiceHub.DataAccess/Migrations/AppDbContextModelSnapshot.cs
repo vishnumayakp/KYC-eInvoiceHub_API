@@ -34,7 +34,6 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<string>("Email")
-                        .IsRequired()
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
@@ -48,10 +47,20 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(true);
 
+                    b.Property<DateTime?>("LastLoginAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("PasswordHash")
                         .IsRequired()
                         .HasMaxLength(500)
                         .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Role")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("Admin");
 
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("datetime2");
@@ -64,12 +73,50 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                     b.HasKey("AdminUserId");
 
                     b.HasIndex("Email")
-                        .IsUnique();
+                        .IsUnique()
+                        .HasFilter("[Email] IS NOT NULL AND [Email] <> ''");
 
                     b.HasIndex("Username")
                         .IsUnique();
 
                     b.ToTable("AdminUsers", (string)null);
+                });
+
+            modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.AdminUserAuditLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Details")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("PerformedByAdminUserId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("TargetAdminUserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("PerformedByAdminUserId");
+
+                    b.HasIndex("TargetAdminUserId");
+
+                    b.ToTable("AdminUserAuditLogs", (string)null);
                 });
 
             modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.Employee", b =>
@@ -1146,6 +1193,25 @@ namespace KYC_eInvoiceHub.DataAccess.Migrations
                         .IsUnique();
 
                     b.ToTable("SupplierSubmissionSnapshots", (string)null);
+                });
+
+            modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.AdminUserAuditLog", b =>
+                {
+                    b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.AdminUser", "PerformedByAdminUser")
+                        .WithMany()
+                        .HasForeignKey("PerformedByAdminUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.HasOne("KYC_eInvoiceHub.DataAccess.Entities.AdminUser", "TargetAdminUser")
+                        .WithMany()
+                        .HasForeignKey("TargetAdminUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("PerformedByAdminUser");
+
+                    b.Navigation("TargetAdminUser");
                 });
 
             modelBuilder.Entity("KYC_eInvoiceHub.DataAccess.Entities.Supplier", b =>

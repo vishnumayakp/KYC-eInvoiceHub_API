@@ -121,7 +121,10 @@ namespace KYC_eInvoiceHub.Tests
                             : $"{routePrefix.TrimEnd('/')}/{httpAttr.Template.TrimStart('/')}";
 
                     var roles = effectiveAuth!.Roles ?? string.Empty;
-                    var isAdminOnly = roles.Contains("Admin", StringComparison.OrdinalIgnoreCase) &&
+                    var policy = effectiveAuth.Policy ?? string.Empty;
+                    var isAdminOnly = (roles.Contains("Admin", StringComparison.OrdinalIgnoreCase) ||
+                                       policy.Equals("AdminOnly", StringComparison.OrdinalIgnoreCase) ||
+                                       policy.Equals("AdminPortalAccess", StringComparison.OrdinalIgnoreCase)) &&
                                       !roles.Contains("Supplier", StringComparison.OrdinalIgnoreCase);
                     var isSupplierOnly = roles.Contains("Supplier", StringComparison.OrdinalIgnoreCase) &&
                                          !roles.Contains("Admin", StringComparison.OrdinalIgnoreCase);

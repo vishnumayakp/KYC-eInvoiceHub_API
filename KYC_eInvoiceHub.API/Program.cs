@@ -62,16 +62,51 @@ builder.Services
 
         options.Events = new JwtBearerEvents
         {
-            OnForbidden = async context =>
+            OnTokenValidated = async context =>
             {
-                context.Response.StatusCode = StatusCodes.Status403Forbidden;
-                context.Response.ContentType = "application/json";
-                var payload = JsonSerializer.Serialize(new
+                var role = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.Role)?.Value;
+                if (string.Equals(role, Policies.RoleAdmin, StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(role, Policies.RoleUser, StringComparison.OrdinalIgnoreCase))
                 {
-                    code = "PASSWORD_CHANGE_REQUIRED",
-                    message = "You must change your default password before accessing this resource."
-                });
-                await context.Response.WriteAsync(payload);
+                    var idVal = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                    if (!int.TryParse(idVal, out var adminId))
+                    {
+                        context.Fail("Invalid admin token claims.");
+                        return;
+                    }
+
+                    // Single lightweight AsNoTracking PK seek (IsActive + Role only) so demotion or deactivation takes effect immediately
+                    var db = context.HttpContext.RequestServices.GetRequiredService<AppDbContext>();
+                    var current = await db.AdminUsers
+                        .AsNoTracking()
+                        .Where(a => a.AdminUserId == adminId)
+                        .Select(a => new { a.IsActive, a.Role })
+                        .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
+
+                    if (current != null &&
+                        (!current.IsActive || !string.Equals(current.Role.ToString(), role, StringComparison.OrdinalIgnoreCase)))
+                    {
+                        context.HttpContext.Items["AuthFailureCode"] = "SESSION_OUTDATED";
+                        context.Fail("SESSION_OUTDATED");
+                    }
+                }
+            },
+            OnChallenge = async context =>
+            {
+                if (context.HttpContext.Items.TryGetValue("AuthFailureCode", out var codeObj) &&
+                    codeObj is string failureCode &&
+                    failureCode == "SESSION_OUTDATED")
+                {
+                    context.HandleResponse();
+                    context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                    context.Response.ContentType = "application/json";
+                    var payload = JsonSerializer.Serialize(new
+                    {
+                        code = "SESSION_OUTDATED",
+                        message = "Your access changed. Please sign in again."
+                    });
+                    await context.Response.WriteAsync(payload);
+                }
             }
         };
     });
@@ -82,10 +117,17 @@ builder.Services.AddAuthorization(options =>
         .RequireAuthenticatedUser()
         .Build();
 
-    options.AddPolicy("RequirePasswordChanged", policy =>
+    options.AddPolicy(Policies.AdminPortalAccess, policy =>
+        policy.RequireRole(Policies.RoleAdmin, Policies.RoleUser));
+
+    options.AddPolicy(Policies.AdminOnly, policy =>
+        policy.RequireRole(Policies.RoleAdmin));
+
+    options.AddPolicy(Policies.RequirePasswordChanged, policy =>
         policy.Requirements.Add(new PasswordChangedRequirement()));
 });
 builder.Services.AddSingleton<IAuthorizationHandler, PasswordChangedHandler>();
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, RbacAuthorizationMiddlewareResultHandler>();
 
 // ─── Built-in Rate Limiting ───────────────────────────────────────────────────
 var authPermitLimit = int.TryParse(builder.Configuration["RateLimiting:AuthPermitLimit"], out var apl) ? apl : 20;
@@ -150,6 +192,7 @@ builder.Services.AddScoped<IDocumentService, DocumentService>();
 builder.Services.AddScoped<ISubmissionSnapshotStore, EfSubmissionSnapshotStore>();
 builder.Services.AddScoped<ISubmissionService, SubmissionService>();
 builder.Services.AddScoped<IAdminVerificationService, KYC_eInvoiceHub.Business.Services.Admin.AdminVerificationService>();
+builder.Services.AddScoped<IAdminUserService, KYC_eInvoiceHub.Business.Services.Admin.AdminUserService>();
 builder.Services.AddValidatorsFromAssemblyContaining<CreateSupplierValidator>();
 builder.Services.AddValidatorsFromAssemblyContaining<KYC_eInvoiceHub.Business.Validators.Sections.HeaderSectionValidator>();
 

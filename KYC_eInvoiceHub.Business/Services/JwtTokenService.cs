@@ -34,8 +34,8 @@ namespace KYC_eInvoiceHub.Business.Services
                 new Claim(JwtRegisteredClaimNames.Sub, admin.AdminUserId.ToString()),
                 new Claim(ClaimTypes.NameIdentifier, admin.AdminUserId.ToString()),
                 new Claim(ClaimTypes.Name, admin.Username),
-                new Claim(ClaimTypes.Email, admin.Email),
-                new Claim(ClaimTypes.Role, "Admin"),
+                new Claim(ClaimTypes.Email, admin.Email ?? string.Empty),
+                new Claim(ClaimTypes.Role, admin.Role.ToString()),
                 new Claim(JwtRegisteredClaimNames.Jti, Guid.NewGuid().ToString())
             };
 

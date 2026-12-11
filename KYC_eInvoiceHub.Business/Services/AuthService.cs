@@ -34,6 +34,28 @@ namespace KYC_eInvoiceHub.Business.Services
             _passwordHasher = new PasswordHasher<AdminUser>();
         }
 
+        private bool VerifyAdminPassword(AdminUser admin, string plainPassword)
+        {
+            if (string.IsNullOrEmpty(admin.PasswordHash)) return false;
+
+            if (admin.PasswordHash.StartsWith("$2a$", StringComparison.Ordinal) ||
+                admin.PasswordHash.StartsWith("$2b$", StringComparison.Ordinal) ||
+                admin.PasswordHash.StartsWith("$2y$", StringComparison.Ordinal))
+            {
+                try
+                {
+                    return BCrypt.Net.BCrypt.Verify(plainPassword, admin.PasswordHash);
+                }
+                catch
+                {
+                    return false;
+                }
+            }
+
+            return _passwordHasher.VerifyHashedPassword(admin, admin.PasswordHash, plainPassword)
+                != PasswordVerificationResult.Failed;
+        }
+
         public async Task<AuthResponseDto?> AdminLoginAsync(
             AdminLoginRequestDto request,
             CancellationToken cancellationToken = default)
@@ -42,28 +64,30 @@ namespace KYC_eInvoiceHub.Business.Services
 
             var admin = await _dbContext.AdminUsers
                 .FirstOrDefaultAsync(
-                    a => a.Username == identifier || a.Email == identifier,
+                    a => a.Username == identifier || (a.Email != null && a.Email == identifier),
                     cancellationToken);
 
             if (admin == null || !admin.IsActive)
             {
                 // Equalize response timing to mitigate user enumeration
-                _passwordHasher.VerifyHashedPassword(new AdminUser(), _passwordHasher.HashPassword(new AdminUser(), "DummyTiming#2026"), request.Password);
+                BCrypt.Net.BCrypt.Verify(request.Password, DummyBcryptHash);
                 return null;
             }
 
-            var verifyResult = _passwordHasher.VerifyHashedPassword(admin, admin.PasswordHash, request.Password);
-            if (verifyResult == PasswordVerificationResult.Failed)
+            if (!VerifyAdminPassword(admin, request.Password))
             {
                 return null;
             }
+
+            admin.LastLoginAt = DateTime.UtcNow;
+            await _dbContext.SaveChangesAsync(cancellationToken);
 
             var (token, expiresAt) = _jwtTokenService.GenerateAdminToken(admin);
 
             return new AuthResponseDto
             {
                 Token = token,
-                Role = "Admin",
+                Role = admin.Role.ToString(),
                 Username = admin.Username,
                 FullName = admin.FullName,
                 ExpiresAt = expiresAt
@@ -328,14 +352,13 @@ namespace KYC_eInvoiceHub.Business.Services
         {
             var now = DateTime.UtcNow;
 
-            if (role == "Admin")
+            if (role == "Admin" || role == "User")
             {
                 var admin = await _dbContext.AdminUsers
                     .FirstOrDefaultAsync(a => a.AdminUserId == userId, cancellationToken);
                 if (admin == null) throw new KeyNotFoundException("Admin user not found.");
 
-                var verify = _passwordHasher.VerifyHashedPassword(admin, admin.PasswordHash, request.CurrentPassword);
-                if (verify == PasswordVerificationResult.Failed)
+                if (!VerifyAdminPassword(admin, request.CurrentPassword))
                 {
                     throw new ArgumentException("Current password is incorrect.");
                 }
@@ -345,7 +368,7 @@ namespace KYC_eInvoiceHub.Business.Services
                     throw new ArgumentException("New password cannot equal your Username.");
                 }
 
-                admin.PasswordHash = _passwordHasher.HashPassword(admin, request.NewPassword);
+                admin.PasswordHash = BCrypt.Net.BCrypt.HashPassword(request.NewPassword, 11);
                 admin.UpdatedAt = now;
                 await _dbContext.SaveChangesAsync(cancellationToken);
             }
